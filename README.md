@@ -41,7 +41,7 @@ Arabic is the default language and the interface switches between right-to-left 
 **Public site**
 - **Cinematic home page** with a splash screen, a Three.js lighthouse scene and a scroll-driven story told in chapters. If the 3D scene fails to initialise, a static fallback is shown instead, and animations respect the visitor's reduced-motion preference.
 - **Workshops** section built from the active forms returned by the API, with the newest workshop featured and a link to register.
-- **Services** and **Activities** sections. Activities ("real moments") is a scroll-driven gallery of photos and videos served from `public/media/activities`.
+- **Services** and **Activities** sections. Activities ("real moments") is a scroll-driven strip of photos and short silent Clips, followed by the Short films, all chosen and ordered by admins in the dashboard and the same on every visit (terms in [GLOSSARY.md](../GLOSSARY.md)). Videos are uploaded in the dashboard and processed by the API, one per group.
 - **Field Voices** — the latest published testimonials from the API.
 - **Posts** — latest published posts, plus a full post page (`/posts/:slug`) with reading time, a reading-progress bar and links to other articles.
 - **Contact form** with topic shortcuts that other buttons on the page can pre-select. It sends mail through the third-party [FormSubmit](https://formsubmit.co) service, not through the Manara backend.
@@ -162,7 +162,7 @@ Fronend/
 ├── .oxlintrc.json              Oxlint rules
 ├── public/
 │   ├── Fonts/                  DIN Next LT Arabic
-│   ├── media/activities/       Optimised photos (WebP) and videos for the Activities section
+│   ├── media/activities/       The Activities section's original photos (WebP); videos are uploaded through the API
 │   └── *.png, *.svg            Logos and PWA icons
 ├── src/
 │   ├── main.jsx                Entry point
@@ -248,14 +248,14 @@ A typical local session:
 
 ## Testing and Linting
 
-Unit tests cover the pure helpers in `src/lib` (word-reveal maths and the story timeline). They use Node's built-in runner; there is no `npm test` script.
+Unit tests cover the pure helpers in `src/lib` (word-reveal maths and the story timeline) and how the Activities section is built from `GET /moments` (`tests/moments.test.js`). They use Node's built-in runner: `npm test`, or
 
 ```bash
 node --test "tests/*.test.js"
 npm run lint
 ```
 
-> **Current status:** of the 10 tests, 9 pass. The test *"the four chapters tell the story with the approved texts…"* in `tests/clarity.test.js` fails because it asserts chapter titles that differ from the current copy in `src/content/manaraStory.js`; the test (or the copy) needs to be reconciled.
+> **Current status:** of the 14 tests, 13 pass. The test *"the four chapters tell the story with the approved texts…"* in `tests/clarity.test.js` fails because it asserts chapter titles that differ from the current copy in `src/content/manaraStory.js`; the test (or the copy) needs to be reconciled.
 
 There are no component or end-to-end tests.
 
@@ -281,7 +281,7 @@ There are no component or end-to-end tests.
 These are suggestions based on gaps found while documenting the code. **None of them is implemented yet.**
 
 - Add a `.env.example`, and a Vite dev-server proxy for `/api` and `/storage`, so local development works without setting `VITE_API_URL`.
-- Add an `npm test` script and fix the failing story-copy test.
+- Fix the failing story-copy test.
 - Add pagination or search to the admin lists and show `translation_status` so admins can see when English text is ready or has failed.
 - Show the post `form_link` once the backend returns it (the API currently stores but does not expose it).
 - Add component and end-to-end tests for the admin flows and the registration form.

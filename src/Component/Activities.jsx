@@ -2,7 +2,7 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, use
 import { useReducedMotion, useScroll } from 'framer-motion';
 import { FiArrowDown, FiPlay } from 'react-icons/fi';
 import { LanguageContext } from '../LanguageContext';
-import { APERTURE_WORDS, mediaUrl } from '../content/activities';
+import { APERTURE_WORDS } from '../content/activities';
 import MediaLightbox from './MediaLightbox';
 import { createAperture } from '../lib/apertureGL';
 import { useMoments } from '../hooks/useMoments';
@@ -16,10 +16,10 @@ import { useMoments } from '../hooks/useMoments';
 //   4) الشريط: تُوزَّع اللقطات من الرزمة إلى أماكنها ثم يمر الشريط أفقياً عبر مُعايِن ثابت في وسط الشاشة، لقطةً لقطة:
 //      كل لقطة تنزلق إلى الوسط وتستقر فيه قليلاً، فتكبر وتضيء ونشاطها مُضاء، والبقية تخفت وتضبب.
 // كل الحالات دالة في موضع التمرير u (بوحدة ارتفاع الشاشة داخل المسار)، فالرجوع للأعلى يعكسها تماماً.
-// بعد انتهاء التثبيت تبدأ المرحلة الثانية (بقية اللقطات والأفلام) بترقيم يكمل ترقيم الشريط.
-// مع تقليل الحركة: نسخة ثابتة (عنوان، شريط قابل للتمرير الأفقي، ثم المرحلة الثانية).
-// المحتوى من لوحة التحكم (useMoments): اختيار عشوائي جديد من 10 صور على الأكثر في كل زيارة، تُوزَّع على الشريط
-// والمرحلة الثانية، والمقاطع بينها (buildMoments في content/activities.js).
+// بعد انتهاء التثبيت تأتي الأفلام القصيرة.
+// مع تقليل الحركة: نسخة ثابتة (عنوان، شريط قابل للتمرير الأفقي، ثم الأفلام القصيرة).
+// المحتوى من لوحة التحكم (useMoments): الشريط (صورة الافتتاح ثم صورة أو مقطع من كل مجموعة) والأفلام القصيرة كما اختارها
+// الأدمن ورتّبها، نفسها في كل زيارة (buildMoments في content/activities.js).
 
 const RINGS = 6; // خطوط الكنتور حول النافذة
 const T = {
@@ -45,7 +45,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const two = (n) => String(n).padStart(2, '0');
 
 // الملصق (poster) يُحمَّل فور وجود الفيديو في الصفحة رغم preload="none"، فلا يُعطى إلا حين يقترب القسم (awake)
-function LoopVideo({ src, active, awake = true }) {
+function LoopVideo({ src, poster, active, awake = true }) {
   const video = useRef(null);
   useEffect(() => {
     const el = video.current;
@@ -53,13 +53,13 @@ function LoopVideo({ src, active, awake = true }) {
     if (active) el.play().catch(() => {});
     else el.pause();
   }, [active]);
-  return <video ref={video} src={mediaUrl(src, '/loop.mp4')} poster={awake ? mediaUrl(src, '/loop-poster.webp') : undefined} muted loop playsInline preload="none" disablePictureInPicture aria-hidden="true" />;
+  return <video ref={video} src={src} poster={awake ? poster : undefined} muted loop playsInline preload="none" disablePictureInPicture aria-hidden="true" />;
 }
 
 // فك ترميز متزامن: لقطات الشريط تتحرك بالتحويلات، ومع القفز بعيداً في التمرير (رابط، End، سحب شريط التمرير)
 // كان الفك غير المتزامن يترك أجزاء من الصورة غير مرسومة
 function FrameMedia({ item, lang, active, sizes, awake }) {
-  if (item.type === 'loop') return <LoopVideo src={item.src} active={active} awake={awake} />;
+  if (item.type === 'loop') return <LoopVideo src={item.src} poster={item.poster} active={active} awake={awake} />;
   return (
     <img
       src={item.srcSet ? item.thumb : item.src}
@@ -97,9 +97,9 @@ function Ribbon({ current, lang, ribbon, names }) {
 }
 
 // صورة مصغّرة للخلفية والعارض: ملصق المقطع أو أصغر نسخة من الصورة
-const posterOf = (item) => (item.type === 'loop' ? mediaUrl(item.src, '/loop-poster.webp') : item.thumb);
+const posterOf = (item) => (item.type === 'loop' ? item.poster : item.thumb);
 
-function PinnedReel({ lang, isAr, onOpen, strip, ribbon, names }) {
+function PinnedReel({ lang, isAr, onOpen, strip, ribbon, names, hasFilms }) {
   const narrow = useNarrow();
   const words = APERTURE_WORDS[lang][narrow ? 'narrow' : 'wide'];
   const track = useRef(null);
@@ -367,7 +367,6 @@ function PinnedReel({ lang, isAr, onOpen, strip, ribbon, names }) {
           </div>
         )}
         <div ref={cue} className="reel-cue">
-          <p className="reel-label">{isAr ? 'من أنشطتنا' : 'From our activities'}</p>
           <span>{isAr ? 'مرّر لتكتشفها' : 'Scroll to explore'} <FiArrowDown aria-hidden="true" /></span>
         </div>
 
@@ -392,7 +391,6 @@ function PinnedReel({ lang, isAr, onOpen, strip, ribbon, names }) {
               {/* زوايا ووسم اللقطة الأولى وهي تملأ الشاشة؛ في الشريط يتسلّمهما المُعايِن الثابت */}
               {i === 0 && <span className="reel-corners" aria-hidden="true"><i /><i /><i /><i /></span>}
               {i === 0 && <span className="reel-tag" aria-hidden="true">{label(i)}</span>}
-              <span className="reel-caption" aria-hidden="true">{names[it.activity][lang]}</span>
             </li>
           ))}
         </ul>
@@ -403,7 +401,7 @@ function PinnedReel({ lang, isAr, onOpen, strip, ribbon, names }) {
 
         <footer ref={(el) => { ui.current[1] = el; }} className="reel-foot">
           <p className="reel-foot-name" aria-live="polite">{names[item.activity][lang]}</p>
-          <a href="#moments-more" className="reel-foot-link">{isAr ? 'كل اللقطات والأفلام' : 'All moments & films'} <FiArrowDown aria-hidden="true" /></a>
+          {hasFilms && <a href="#moments-films" className="reel-foot-link">{isAr ? 'أفلام قصيرة' : 'Short films'} <FiArrowDown aria-hidden="true" /></a>}
         </footer>
       </div>
     </div>
@@ -415,7 +413,6 @@ function StaticReel({ lang, isAr, onOpen, strip, ribbon, names }) {
   return (
     <div className="reel-static">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <p className="reel-label">{isAr ? 'من أنشطتنا' : 'From our activities'}</p>
         <h2 id="moments-title" className="reel-title mt-3">{isAr ? 'لحظات حقيقية' : 'Real moments'}</h2>
         <Ribbon current={null} lang={lang} ribbon={ribbon} names={names} />
       </div>
@@ -424,11 +421,10 @@ function StaticReel({ lang, isAr, onOpen, strip, ribbon, names }) {
           <li key={it.src} className="reel-frame is-static" style={{ '--ar': it.ar }}>
             <button type="button" className="reel-frame-media" onClick={(e) => onOpen('strip', i, e.currentTarget)} aria-label={`${it.alt[lang]} — ${names[it.activity][lang]}`}>
               {it.type === 'loop'
-                ? <img src={mediaUrl(it.src, '/loop-poster.webp')} alt="" loading="lazy" />
+                ? <img src={it.poster} alt="" loading="lazy" />
                 : <FrameMedia item={it} lang={lang} active={false} sizes="(min-width: 768px) 40vw, 80vw" />}
               {it.type === 'loop' && <span className="reel-play" aria-hidden="true"><FiPlay /></span>}
             </button>
-            <span className="reel-caption">{names[it.activity][lang]}</span>
           </li>
         ))}
       </ul>
@@ -446,7 +442,6 @@ function MomentsStatus({ status, isAr, onRetry }) {
   return (
     <div className="reel-static reel-status" aria-busy={status === 'loading'}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <p className="reel-label">{isAr ? 'من أنشطتنا' : 'From our activities'}</p>
         <h2 id="moments-title" className="reel-title mt-3">{isAr ? 'لحظات حقيقية' : 'Real moments'}</h2>
         <p className="reel-status-text" role={status === 'error' ? 'alert' : 'status'}>
           {status === 'loading' && <span className="reel-status-spinner" aria-hidden="true" />}
@@ -460,50 +455,25 @@ function MomentsStatus({ status, isAr, onRetry }) {
   );
 }
 
-// المرحلة الثانية: بقية اللقطات بتكوين تحريري غير متماثل (تحت كل صورة اسم ورشتها)، ثم الأفلام الكاملة.
-// كل الصور الأخرى بترتيب عشوائي، تظهر على دفعات حتى لا تُحمَّل مكتبة كبيرة دفعة واحدة
-const MORE_STEP = 12;
-
-function MoreMoments({ lang, isAr, onOpen, more, films, names }) {
-  const [shown, setShown] = useState(MORE_STEP);
-  if (more.length === 0 && films.length === 0) return null;
-  const left = more.length - shown;
+// الأفلام القصيرة: فيديوهات المجموعات التي اختارها الأدمن لهذا القسم، بترتيبه (فيديو الشريط لا يتكرر هنا)
+function ShortFilms({ lang, isAr, onOpen, films, names }) {
+  if (films.length === 0) return null;
   return (
-    <div id="moments-more" className="reel-more">
+    <div id="moments-films" className="reel-more">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {more.length > 0 && <ul className="reel-more-grid">
-          {more.slice(0, shown).map((it, i) => (
-            <li key={it.src} className={`reel-more-item reel-more-item--${i + 1}`} style={{ '--ar': it.ar }}>
-              <button type="button" className="reel-frame-media" onClick={(e) => onOpen('more', i, e.currentTarget)} aria-label={`${it.alt[lang]} — ${names[it.activity][lang]}`}>
-                <img src={it.srcSet ? it.thumb : it.src} srcSet={it.srcSet} sizes={it.srcSet ? '(min-width: 1024px) 45vw, 92vw' : undefined} alt={it.alt[lang]} loading="lazy" decoding="async" style={{ objectPosition: it.pos }} />
-              </button>
-              <span className="reel-caption">{names[it.activity][lang]}</span>
-            </li>
-          ))}
-        </ul>}
-        {left > 0 && (
-          <div className="reel-more-actions">
-            <button type="button" className="reel-more-button" onClick={() => setShown((n) => n + MORE_STEP)}>
-              {isAr ? `عرض المزيد من الصور (${left})` : `Show more photos (${left})`}
-              <FiArrowDown aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        {films.length > 0 && <div className="reel-films">
-          <p className="reel-films-label">{isAr ? 'أفلام قصيرة' : 'Short films'}</p>
+        <div className="reel-films">
           <ul>
             {films.map((f, i) => (
               <li key={f.src}>
                 <button type="button" className="reel-film" onClick={(e) => onOpen('film', i, e.currentTarget)} aria-label={`${isAr ? 'شاهد' : 'Watch'}: ${f.alt[lang]}`}>
-                  <img src={mediaUrl(f.src, '-poster.webp')} alt="" loading="lazy" decoding="async" />
+                  {f.poster && <img src={f.poster} alt="" loading="lazy" decoding="async" />}
                   <span className="reel-film-play" aria-hidden="true"><FiPlay /></span>
                   <span className="reel-film-meta"><strong>{names[f.activity][lang]}</strong><span>{f.duration}</span></span>
                 </button>
               </li>
             ))}
           </ul>
-        </div>}
+        </div>
       </div>
     </div>
   );
@@ -517,15 +487,15 @@ export default function Activities() {
   const [viewer, setViewer] = useState({ activity: null, index: null, autoPlay: false });
   const trigger = useRef(null);
 
-  // الفيلم أو المقطع يُفتح وحده بالصوت؛ الصورة تُفتح بين كل صور الاختيار الحالي (الشريط ثم بقية اللقطات)
+  // الفيلم أو المقطع يُفتح وحده بالصوت (مقطع الشريط يفتح فيديو مجموعته الكامل)؛ الصورة تُفتح بين صور الشريط
   const open = (group, index, from) => {
-    const { strip, more, photos, films, names } = moments;
+    const { strip, photos, films, names } = moments;
     trigger.current = from;
-    const asVideo = (src, it) => ({ activity: { id: src, title: names[it.activity], media: [{ type: 'video', src, alt: it.alt }] }, index: 0, autoPlay: true });
-    if (group === 'film') { setViewer(asVideo(films[index].src, films[index])); return; }
-    if (group === 'strip' && strip[index].type === 'loop') { setViewer(asVideo(strip[index].reel, strip[index])); return; }
+    const asVideo = (src, poster, it) => ({ activity: { id: src, title: names[it.activity], media: [{ type: 'video', src, poster, alt: it.alt }] }, index: 0, autoPlay: true });
+    if (group === 'film') { setViewer(asVideo(films[index].src, films[index].poster, films[index])); return; }
+    if (strip[index].type === 'loop') { setViewer(asVideo(strip[index].video, strip[index].poster, strip[index])); return; }
     const toImage = (it) => ({ type: 'image', src: it.src, srcSet: it.srcSet, thumb: it.thumb, w: 1600, h: Math.round(1600 / it.ar), alt: it.alt });
-    const target = group === 'strip' ? strip[index] : more[index];
+    const target = strip[index];
     setViewer({ activity: { id: 'moments', title: { AR: 'لحظات حقيقية', EN: 'Real moments' }, media: photos.map(toImage) }, index: photos.indexOf(target), autoPlay: false });
   };
   const close = () => {
@@ -541,10 +511,10 @@ export default function Activities() {
         <StaticReel lang={lang} isAr={isAr} onOpen={open} strip={moments.strip} ribbon={moments.ribbon} names={moments.names} />
       ) : (
         // نافذة الافتتاح والقياسات تُبنى من الشريط، فاختيار جديد يعيد إنشاءها
-        <PinnedReel key={moments.strip.map((it) => it.src).join('|')} lang={lang} isAr={isAr} onOpen={open} strip={moments.strip} ribbon={moments.ribbon} names={moments.names} />
+        <PinnedReel key={moments.strip.map((it) => it.src).join('|')} lang={lang} isAr={isAr} onOpen={open} strip={moments.strip} ribbon={moments.ribbon} names={moments.names} hasFilms={moments.films.length > 0} />
       )}
       {moments && status !== 'loading' && (
-        <MoreMoments lang={lang} isAr={isAr} onOpen={open} more={moments.more} films={moments.films} names={moments.names} />
+        <ShortFilms lang={lang} isAr={isAr} onOpen={open} films={moments.films} names={moments.names} />
       )}
       <MediaLightbox
         activity={viewer.activity}

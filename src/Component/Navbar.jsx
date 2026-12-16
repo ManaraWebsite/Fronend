@@ -3,7 +3,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { LanguageContext } from '../LanguageContext';
 import { HiMenu, HiX } from 'react-icons/hi';
 import SectionLink from './SectionLink';
+import SectionRail from './SectionRail';
+import { announceIntent } from '../lib/contactIntent';
 import { pageTop, watchPageLayout } from '../lib/pageGeometry';
+import { SECTIONS } from '../lib/sections';
 
 // activities و contact يُتتبَّعان دون رابط في القائمة: عند الوصول إليهما لا يبقى الرابط السابق مميَّزاً
 const SECTION_IDS = ['home', 'workshops', 'services', 'activities', 'stories', 'posts', 'contact'];
@@ -22,6 +25,9 @@ function Navbar() {
   const [trackedSection, setTrackedSection] = useState('home');
   const activeSection = pathname === '/' ? trackedSection : sectionForRoute(pathname);
   const isAr = lang === 'AR';
+  // الصفحة الرئيسية بلا شريط: الشعار في زاوية، واللغة وزر «ادعم منارة» في الأخرى، والتنقل بين الأقسام بسكة المنارات (SectionRail).
+  // بقية الصفحات (مقال، تسجيل) خلفيتها فاتحة وتحتاج طريق عودة واضحاً، فيبقى لها الشريط
+  const corners = pathname === '/';
   // DIN Next يرسم الحروف أسفل منتصف السطر (قياساً: ~3px بالعربية و~1.5px بالإنجليزية عند 16px)؛
   // حشوة سفلية بضعف الإزاحة داخل زر بارتفاع ثابت ترفع النص إلى المنتصف بصرياً
   const centerText = isAr ? 'pb-[6px]' : 'pb-[3px]';
@@ -61,7 +67,7 @@ function Navbar() {
     { id: 'services', label: isAr ? 'الخدمات' : (t.services || 'Services') },
     { id: 'stories', label: isAr ? 'أصوات من الميدان' : 'Field Voices' },
     { id: 'posts', label: isAr ? 'المنشورات' : 'Posts' },
-  ];
+  ].filter(link => SECTIONS[link.id] !== false);
 
   // النقر على رابط: نميّزه فوراً ونجمّد التتبع أثناء التمرير الناعم حتى لا تومض الأقسام التي يعبرها
   const clickLock = useRef(0);
@@ -119,17 +125,27 @@ function Navbar() {
     ${activeSection === id ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'}
   `;
 
+  const navShape = corners
+    ? 'fixed top-6 inset-x-0 z-50 pointer-events-none'
+    : 'fixed top-4 left-0 right-0 w-[89%] mx-auto z-50 rounded-[50px] bg-brand-purple-dark/90 lg:bg-brand-purple-dark/80 lg:backdrop-blur-md border border-white/10 shadow-lg';
+
   return (
-    <nav inert={hidden} className={`fixed top-4 left-0 right-0 w-[89%] mx-auto z-50 rounded-[50px] bg-brand-purple-dark/90 lg:bg-brand-purple-dark/80 lg:backdrop-blur-md border border-white/10 shadow-lg transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none ${hidden ? '-translate-y-[160%] opacity-0 pointer-events-none' : ''}`} aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
-      <div className="container mx-auto px-6 py-4 flex justify-between items-center flex-row" dir="rtl">
+    <>
+    <nav inert={hidden} className={`${navShape} transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none ${hidden ? '-translate-y-[160%] opacity-0 pointer-events-none' : ''}`} aria-label={isAr ? 'التنقل الرئيسي' : 'Main navigation'}>
+      <div className={`${corners ? 'px-4 md:px-8' : 'container mx-auto px-6 py-4'} flex justify-between items-center flex-row`} dir="rtl">
 
         {/* 1. الشعار */}
-        <Link to="/" className="text-2xl font-bold flex items-center" aria-label={isAr ? 'منارة - الرئيسية' : 'Manara - Home'}>
-          <img src="/Logo.png" alt={isAr ? 'منارة' : 'Manara'} className="h-10" />
+        {/* في الزاوية بلا كبسولة: الشعار أبيض على الأقسام الداكنة بظل ناعم يفصله عن الصور، ويتلاشى فوق قسم التواصل الفاتح */}
+        <Link
+          to="/"
+          className={`text-2xl font-bold flex items-center ${corners ? `corner-logo pointer-events-auto ${activeSection === 'contact' ? 'is-faded' : ''}` : ''}`}
+          aria-label={isAr ? 'منارة - الرئيسية' : 'Manara - Home'}
+        >
+          <img src="/Logo.png" alt={isAr ? 'منارة' : 'Manara'} className={corners ? 'h-11' : 'h-10'} />
         </Link>
 
         {/* 2. روابط التنقل للشاشات الكبيرة */}
-        <ul className="hidden lg:flex gap-5 xl:gap-8 items-center whitespace-nowrap" dir={isAr ? 'rtl' : 'ltr'}>
+        {!corners && <ul className="hidden lg:flex gap-5 xl:gap-8 items-center whitespace-nowrap" dir={isAr ? 'rtl' : 'ltr'}>
           {navLinks.map((link) => (
             <li key={link.id}>
               <SectionLink
@@ -141,10 +157,10 @@ function Navbar() {
               </SectionLink>
             </li>
           ))}
-        </ul>
+        </ul>}
 
         {/* 3. الأزرار */}
-        <div className="flex gap-4 items-center" dir="ltr">
+        <div className={`flex gap-4 items-center ${corners ? 'corner-chip pointer-events-auto p-1.5 gap-2' : ''}`} dir="ltr">
           {/* مبدّل اللغة: الخياران ظاهران معاً، ومؤشر ينزلق إلى اللغة الحالية */}
           <div role="group" aria-label={isAr ? 'اللغة' : 'Language'} className="relative flex h-10 items-center rounded-full border border-white/15 bg-white/5 p-1">
             <span
@@ -173,12 +189,16 @@ function Navbar() {
             })}
           </div>
 
-          <SectionLink id="contact" className={`hidden lg:inline-flex h-10 items-center justify-center whitespace-nowrap bg-brand-orange px-6 rounded-full font-bold leading-none ${centerText} hover:bg-brand-orange-dark active:scale-95 transition-all duration-200 text-white`}>
-            {t.contact || 'Contact Us'}
+          <SectionLink
+            id="contact"
+            onClick={corners ? () => announceIntent('support') : undefined}
+            className={`hidden lg:inline-flex h-10 items-center justify-center whitespace-nowrap bg-brand-orange px-6 rounded-full font-bold leading-none ${centerText} hover:bg-brand-orange-dark active:scale-95 transition-all duration-200 text-white`}
+          >
+            {corners ? (isAr ? 'ادعم منارة' : 'Support Manara') : (t.contact || 'Contact Us')}
           </SectionLink>
 
           <button
-            className="lg:hidden text-3xl text-white hover:text-brand-orange-light transition-colors"
+            className={`lg:hidden text-3xl text-white hover:text-brand-orange-light transition-colors ${corners ? 'px-2' : ''}`}
             onClick={() => setIsOpen(!isOpen)}
             aria-label={isOpen ? (isAr ? 'إغلاق القائمة' : 'Close menu') : (isAr ? 'فتح القائمة' : 'Open menu')}
             aria-expanded={isOpen}
@@ -191,7 +211,7 @@ function Navbar() {
 
       {/* قائمة الموبايل */}
       {isOpen && (
-        <div id="mobile-menu" className="absolute top-full left-0 w-full bg-brand-purple-dark/95 backdrop-blur-sm flex flex-col items-center gap-6 py-8 lg:hidden border-t border-brand-line z-40 rounded-b-2xl" dir={isAr ? 'rtl' : 'ltr'}>
+        <div id="mobile-menu" className="pointer-events-auto absolute top-full left-0 w-full bg-brand-purple-dark/95 backdrop-blur-sm flex flex-col items-center gap-6 py-8 lg:hidden border-t border-brand-line z-40 rounded-b-2xl" dir={isAr ? 'rtl' : 'ltr'}>
           <ul className="flex flex-col gap-5 text-center">
             {navLinks.map((link) => (
               <li key={link.id}>
@@ -214,6 +234,8 @@ function Navbar() {
         </div>
       )}
     </nav>
+    {corners && <SectionRail hidden={hidden} />}
+    </>
   );
 }
 

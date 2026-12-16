@@ -1,21 +1,113 @@
-// SuccessStories.jsx (محدث ليبقى ثابتاً من اليسار لليمين مع اتجاه نصوص صحيح)
+// SuccessStories.jsx — «أصوات من الميدان» كشريط متحرك: صف واحد من البطاقات يتحرك باتجاه القراءة.
+// الحركة تتوقف عند المرور أو التركيز، والاقتباس الطويل يُقرأ كاملاً في نافذة.
+// لمن يفضّل تقليل الحركة: صف ثابت يُمرَّر أفقياً بدل الحركة التلقائية.
 
-import React, { useState, useEffect, useContext, useCallback } from 'react';
-import { FiRefreshCw } from 'react-icons/fi';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
+import { FiRefreshCw, FiX } from 'react-icons/fi';
+import { FaQuoteLeft, FaQuoteRight } from 'react-icons/fa6';
+import { useReducedMotion } from 'framer-motion';
 import { LanguageContext } from '../LanguageContext';
-import { motion } from 'framer-motion';
 import axiosClient from '../Api/axiosClient';
 import { localize } from '../lib/localize';
 import { resolveMediaUrl } from '../lib/media';
+import { SectionHeading } from './brand';
 
-const MAX_STORIES = 6;
+const MAX_STORIES = 12;
+// عدد البطاقات في دورة واحدة على الأقل، حتى تكون الدورة أعرض من الشاشات الواسعة فلا يظهر فراغ قبل تكرارها
+const MIN_LOOP = 6;
+// ثوانٍ لكل بطاقة (≈40px/ث): سرعة تسمح بقراءة بداية الاقتباس أثناء مروره
+const SECONDS_PER_CARD = 9;
+// الاقتباس الأطول من هذا يُقصّ في البطاقة ويُقرأ كاملاً في النافذة
+const LONG_QUOTE = 170;
+
+function VoiceCard({ story, lang, isAr, copy, onOpen }) {
+  const quote = localize(story.quote, lang);
+  const name = localize(story.name, lang);
+  const role = localize(story.role, lang);
+  const Mark = isAr ? FaQuoteRight : FaQuoteLeft;
+
+  return (
+    // النسخ المكررة لإكمال الدورة مخفية عن قارئات الشاشة ولوحة المفاتيح
+    <figure className="voice-card" dir={isAr ? 'rtl' : 'ltr'} aria-hidden={copy || undefined} inert={copy || undefined}>
+      <Mark aria-hidden="true" className="voice-mark" />
+      <blockquote className="voice-quote">
+        <p dir="auto">{quote}</p>
+      </blockquote>
+      {quote.length > LONG_QUOTE && (
+        <button type="button" className="voice-more" onClick={() => onOpen(story)}>
+          {isAr ? 'اقرأ القصة كاملة' : 'Read the full story'}
+        </button>
+      )}
+      <figcaption className="voice-person">
+        <span className="voice-avatar" aria-hidden="true">
+          {story.image ? <img src={resolveMediaUrl(story.image)} alt="" loading="lazy" /> : (name?.[0] || 'ع')}
+        </span>
+        <span className="min-w-0">
+          <span className="voice-name" dir="auto">{name}</span>
+          {role && <span className="voice-role" dir="auto">{role}</span>}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+// صف واحد: البطاقات تُكرر حتى تملأ دورة، ثم تُرسم الدورة مرتين فتنتقل الحركة من نهايتها إلى بدايتها بلا قفزة
+function MarqueeRow({ items, reverse, still, renderCard }) {
+  const repeats = still ? 1 : Math.ceil(MIN_LOOP / items.length);
+  const loop = Array.from({ length: repeats }, () => items).flat();
+  const copies = still ? [loop] : [loop, loop];
+  const duration = loop.length * SECONDS_PER_CARD;
+
+  return (
+    <div className={`voices-row${still ? ' voices-row--still' : ''}${reverse ? ' voices-row--reverse' : ''}`} dir="ltr">
+      <div className="voices-track" style={{ '--voices-duration': `${duration}s` }}>
+        {copies.map((set, c) => set.map((story, i) => renderCard(story, `${c}-${i}`, c > 0 || i >= items.length)))}
+      </div>
+    </div>
+  );
+}
+
+// الاقتباس كاملاً: <dialog> أصلي (Esc والتركيز من المتصفح)، ويُغلق بالنقر خارج البطاقة
+function VoiceDialog({ story, lang, isAr, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (story && !el.open) el.showModal();
+    if (!story && el.open) el.close();
+  }, [story]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="voice-dialog"
+      dir={isAr ? 'rtl' : 'ltr'}
+      aria-label={story ? localize(story.name, lang) : undefined}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === dialog.current) onClose(); }}
+    >
+      {story && (
+        <div className="voice-dialog-body">
+          <button type="button" className="voice-dialog-close" onClick={onClose} aria-label={isAr ? 'إغلاق' : 'Close'} autoFocus>
+            <FiX aria-hidden="true" />
+          </button>
+          {isAr ? <FaQuoteRight aria-hidden="true" className="voice-mark" /> : <FaQuoteLeft aria-hidden="true" className="voice-mark" />}
+          <p className="voice-dialog-quote" dir="auto">{localize(story.quote, lang)}</p>
+          <p className="voice-name mt-6" dir="auto">{localize(story.name, lang)}</p>
+          <p className="voice-role" dir="auto">{localize(story.role, lang)}</p>
+        </div>
+      )}
+    </dialog>
+  );
+}
 
 function SuccessStories() {
   const { lang } = useContext(LanguageContext);
   const isAr = lang === 'AR';
+  const reduced = useReducedMotion();
 
   const [stories, setStories] = useState([]);
   const [status, setStatus] = useState('loading'); // loading | ready | error
+  const [reading, setReading] = useState(null);
 
   // GET /field-voices — القصص المنشورة فقط (تحتوي ترجمة إنجليزية تلقائية)
   const load = useCallback(() => {
@@ -26,7 +118,7 @@ function SuccessStories() {
       .then((response) => {
         if (cancelled) return;
         const fetched = Array.isArray(response.data.data) ? response.data.data : [];
-        // نعرض أحدث 6 قصص فقط (حسب تاريخ الإنشاء، ثم المعرّف كاحتياط)
+        // أحدث القصص (حسب تاريخ الإنشاء، ثم المعرّف كاحتياط)
         const latest = [...fetched]
           .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || (b.id ?? 0) - (a.id ?? 0))
           .slice(0, MAX_STORIES);
@@ -45,92 +137,49 @@ function SuccessStories() {
 
   // القسم يظهر دائماً (رابطه في شريط التنقل يجب أن يقود إليه): أثناء التحميل، وعند الفشل مع إعادة المحاولة، وعند عدم وجود قصص
 
+  const renderCard = (story, key, copy) => (
+    <VoiceCard key={key} story={story} lang={lang} isAr={isAr} copy={copy} onOpen={setReading} />
+  );
+
   return (
-    <section id="stories" className="py-20 bg-brand-purple text-white overflow-hidden" dir="ltr">
+    <section id="stories" className="voices-section" aria-labelledby="stories-title" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="container mx-auto px-6 md:px-10">
-        
-        <div className="text-center mb-16 space-y-3">
-          <div className="w-12 h-1 bg-brand-orange mx-auto rounded-full"></div>
-          <h2 className="text-3xl md:text-4xl font-bold">
-            {isAr ? "أصوات من الميدان" : "Voices from the Field"}
-          </h2>
-          <p className="text-brand-gray max-w-md mx-auto">
-            {isAr ? "قصص نجاح كتبت بالتعب والأمل" : "Success stories written with hardship and hope"}
-          </p>
-        </div>
+        <SectionHeading
+          id="stories-title"
+          titleBeam
+          title={isAr ? 'أصوات من الميدان' : 'Voices from the Field'}
+          desc={isAr ? 'قصص نجاح كتبت بالتعب والأمل' : 'Success stories written with hardship and hope'}
+        />
 
         {status === 'loading' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" aria-hidden="true">
-            {[0, 1, 2].map(i => <div key={i} className="skeleton-block rounded-[2rem] h-56" />)}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-hidden="true">
+            {[0, 1, 2].map(i => <div key={i} className="skeleton-block rounded-[1.5rem] h-56" />)}
             <span className="sr-only" role="status">{isAr ? 'جاري تحميل القصص…' : 'Loading stories…'}</span>
           </div>
         )}
 
         {status === 'error' && (
-          <div className="workshop-state" role="alert" dir={isAr ? 'rtl' : 'ltr'}>
+          <div className="workshop-state" role="alert">
             <p className="font-bold text-white">{isAr ? 'تعذّر تحميل القصص حالياً.' : 'Stories could not be loaded right now.'}</p>
             <button type="button" onClick={load} className="state-retry mt-4"><FiRefreshCw aria-hidden="true" />{isAr ? 'إعادة المحاولة' : 'Try again'}</button>
           </div>
         )}
 
         {status === 'ready' && stories.length === 0 && (
-          <div className="workshop-state" dir={isAr ? 'rtl' : 'ltr'}>
+          <div className="workshop-state">
             <p className="text-brand-gray">{isAr ? 'لا توجد قصص منشورة بعد — ستظهر هنا قصص المتدرّبين فور نشرها.' : 'No stories yet — trainees’ stories will appear here once published.'}</p>
           </div>
         )}
-
-        {status === 'ready' && stories.length > 0 && <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {stories.map((story, index) => {
-            const storyNumber = String(index + 1).padStart(2, '0');
-
-            const quoteText = localize(story.quote, lang);
-            const nameText = localize(story.name, lang);
-            const roleText = localize(story.role, lang);
-
-            return (
-              <motion.div
-                key={story.id || index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: index * 0.1 }}
-                className="relative bg-white/5 border border-white/10 p-8 rounded-[2rem] flex flex-col justify-between backdrop-blur-sm hover:border-brand-orange/60 transition-all group"
-              >
-                {/* رقم القصة ثابت في اليمين بكل اللغات */}
-                <span className="absolute top-6 right-6 text-4xl font-black text-white/10 select-none group-hover:text-brand-orange/30 transition-colors">
-                  {storyNumber}
-                </span>
-
-                {/* mt-10: النص يبدأ تحت الرقم، فالأسطر الممتدة لحافة البطاقة (كل أسطر العربية) لا تغطيه */}
-                <p className={`text-white/90 leading-relaxed mt-10 mb-8 relative z-10 ${isAr ? 'text-right' : 'text-left'}`} dir="auto">
-                  "{quoteText}"
-                </p>
-
-                <div className={`flex items-center gap-4 pt-4 border-t border-white/10 ${isAr ? 'flex-row-reverse text-right' : 'flex-row text-left'}`}>
-                  <div className="w-12 h-12 rounded-full bg-brand-orange/20 border border-brand-orange/40 flex items-center justify-center text-brand-orange-light font-bold text-lg shrink-0 overflow-hidden">
-                    {story.image ? (
-                      <img src={resolveMediaUrl(story.image)} alt="" loading="lazy" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      nameText?.[0] || 'ع'
-                    )}
-                  </div>
-
-                  <div>
-                    <h4 className="font-bold text-white text-base">
-                      {nameText}
-                    </h4>
-                    <span className="text-xs text-brand-orange-light">
-                      {roleText}
-                    </span>
-                  </div>
-                </div>
-
-              </motion.div>
-            );
-          })}
-        </div>}
-
       </div>
+
+      {status === 'ready' && stories.length > 0 && (
+        // صف واحد بعرض الشاشة كاملاً يتحرك باتجاه القراءة
+        <div className="voices-marquee">
+          <MarqueeRow items={stories} still={reduced} reverse={isAr} renderCard={renderCard} />
+        </div>
+      )}
+
+      <VoiceDialog story={reading} lang={lang} isAr={isAr} onClose={() => setReading(null)} />
     </section>
   );
 }

@@ -13,6 +13,7 @@ import PostGallery from './PostGallery';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { SITE_TITLE } from '../lib/tagline';
+import { SECTIONS } from '../lib/sections';
 
 // شريط تقدّم القراءة: يكتب transform فقط (بلا إعادة رسم)، ويُحدَّث مرة واحدة لكل إطار
 function ReadingProgress({ target }) {
@@ -95,9 +96,9 @@ function PostDetail() {
         <header className="post-hero">
           <div className="container mx-auto px-6 md:px-10 pt-28 pb-6">
             <div className="max-w-3xl mx-auto">
-              <Link to="/#posts" className="inline-flex items-center gap-2 text-brand-orange-light hover:text-white text-sm font-semibold transition-colors">
+              <Link to={SECTIONS.posts ? '/#posts' : '/'} className="inline-flex items-center gap-2 text-brand-orange-light hover:text-white text-sm font-semibold transition-colors">
                 <BackIcon aria-hidden="true" />
-                {isAr ? 'العودة إلى المنشورات' : 'Back to posts'}
+                {SECTIONS.posts ? (isAr ? 'العودة إلى المنشورات' : 'Back to posts') : (isAr ? 'العودة إلى الرئيسية' : 'Back to home')}
               </Link>
 
               {status === 'loading' && <p className="text-brand-gray py-16" role="status">{isAr ? 'جاري تحميل المنشور…' : 'Loading post…'}</p>}

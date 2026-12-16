@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { FiAlertCircle, FiCheck, FiCopy, FiMail, FiMapPin, FiPhone, FiRefreshCw, FiSend } from 'react-icons/fi';
 import { FaFacebookF, FaInstagram, FaLinkedinIn } from 'react-icons/fa6';
 import { LanguageContext } from '../LanguageContext';
-import { Kicker } from './brand';
 import { EASE, reveal } from '../lib/brand';
 import { CONTACT_INTENT_EVENT } from '../lib/contactIntent';
 import axiosClient from '../Api/axiosClient';
@@ -193,10 +192,8 @@ function Contact() {
           {/* الدعوة وقنوات التواصل */}
           <motion.div {...reveal()} className="lg:col-span-5 contact-invite">
             <span className="contact-invite-beam" aria-hidden="true" />
-            <Kicker tone="dark">{isAr ? 'تواصل معنا' : 'Contact us'}</Kicker>
-            <h2 id="contact-title" className="mt-4 text-3xl md:text-[2.4rem] font-bold text-white leading-tight">{t.contactTitle}</h2>
+            <h2 id="contact-title" className="text-3xl md:text-[2.4rem] font-bold text-white leading-tight">{t.contactTitle}</h2>
             <p className="mt-4 text-brand-gray leading-8">{t.contactDesc}</p>
-            <p className="mt-4 text-sm text-brand-tint/80 leading-7">{isAr ? 'نرحّب بأسئلتكم عن الورش، وبالتطوّع، والشراكات التعليمية، وكل فكرة تدعم تعلّم الطلاب.' : 'We welcome questions about workshops, volunteering, educational partnerships, and any idea that supports students’ learning.'}</p>
 
             <ul className="mt-8 space-y-3">
               <Channel icon={FiMail} label={isAr ? 'البريد الإلكتروني' : 'Email'} value={t.email} href={`mailto:${t.email}`} copy={t.email} isAr={isAr} ltr />

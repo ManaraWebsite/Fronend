@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FiChevronLeft, FiChevronRight, FiX, FiPlay, FiAlertCircle } from 'react-icons/fi';
-import { mediaUrl } from '../content/activities';
 
 // عارض الصور والفيديو لنشاط واحد (الصورة: src رابطها الكامل، و srcSet و thumb إن وُجدا): <dialog> أصلي (Esc والتركيز ومنع التفاعل مع الخلفية من المتصفح)،
 // الأسهم/السحب للتنقل، ومصغّرات أسفل العارض. الفيديو لا يعمل تلقائياً إلا إن فتحه الزائر من زر التشغيل.
@@ -32,8 +31,8 @@ function Slide({ item, title, autoPlay, labels }) {
           key={item.src}
           ref={video}
           className="lightbox-media"
-          src={mediaUrl(item.src, '.mp4')}
-          poster={mediaUrl(item.src, '-poster.webp')}
+          src={item.src}
+          poster={item.poster}
           controls
           playsInline
           preload="metadata"
@@ -168,7 +167,7 @@ export default function MediaLightbox({ activity, index, autoPlay, onIndex, onCl
                       aria-label={`${thumb.type === 'video' ? `${labels.video}: ` : ''}${thumb.alt[lang]}`}
                       onClick={() => onIndex(i)}
                     >
-                      <img src={thumb.type === 'video' ? mediaUrl(thumb.src, '-poster.webp') : thumb.thumb || thumb.src} alt="" loading="lazy" decoding="async" />
+                      <img src={thumb.type === 'video' ? thumb.poster : thumb.thumb || thumb.src} alt="" loading="lazy" decoding="async" />
                       {thumb.type === 'video' && <span className="lightbox-thumb-play" aria-hidden="true"><FiPlay /></span>}
                     </button>
                   </li>

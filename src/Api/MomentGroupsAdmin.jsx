@@ -6,7 +6,7 @@ import {
 import axiosClient from './axiosClient';
 import { getApiErrorMessage } from '../lib/apiError';
 import { momentThumbUrl } from '../lib/images';
-import { mediaUrl } from '../content/activities';
+import { formatDuration } from '../lib/duration.js';
 import useDragSort, { moveItem } from '../hooks/useDragSort';
 
 const inputClass = 'w-full px-3 py-2.5 bg-[#0d1117] text-white border border-gray-800 rounded-xl focus:outline-none focus:border-[#ff7a00] focus:ring-1 focus:ring-[#ff7a00] text-sm placeholder-gray-500';
@@ -58,6 +58,7 @@ function DeleteGroupPanel({ group, groups, busy, onConfirm, onCancel }) {
       <p className="text-sm text-red-300">
         Delete this group{count > 0 ? ` and decide what happens to its ${count} photo${count === 1 ? '' : 's'}` : ''}?
       </p>
+      {group.moment_video && <p className="text-xs text-red-300">Its video is deleted with it, files included.</p>}
       {count > 0 && (
         <div>
           <label htmlFor={`delete-target-${group.id}`} className="block text-xs font-semibold text-gray-400 mb-1.5">Its photos</label>
@@ -117,7 +118,7 @@ function GroupCard({ group, index, count, groups, busy, editing, deleting, dragP
             </span>
           </div>
           <p className="mt-2 text-xs text-gray-500">
-            {total} photo{total === 1 ? '' : 's'}{published !== total ? ` · ${published} visible` : ''} · strip: {{ image: 'a photo', video: 'its video', none: 'nothing' }[group.strip_media] ?? 'a photo'} · key <code className="text-gray-400">{group.key}</code>
+            {total} photo{total === 1 ? '' : 's'}{published !== total ? ` · ${published} visible` : ''} · strip: {{ image: 'a photo', video: 'its Clip', none: 'nothing' }[group.strip_media] ?? 'a photo'}{group.moment_video?.placement === 'films' ? ' · its video is a Short film' : ''} · key <code className="text-gray-400">{group.key}</code>
           </p>
           {!group.is_published && (
             <span className="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Hidden from the website</span>
@@ -166,16 +167,16 @@ function LeadPanel({ lead, groups, busy, onClear }) {
         {lead ? (
           <p className="text-xs text-gray-400 mt-1">
             Shown first on every visit, right after the title — from <span dir="rtl">“{group?.title.ar ?? lead.group}”</span>.
-            {hidden && <span className="block text-yellow-400 mt-1">It is hidden, so the website opens with a random wide photo until you show it.</span>}
+            {hidden && <span className="block text-yellow-400 mt-1">It is hidden, so the website opens with the first photo in the strip until you show it.</span>}
           </p>
         ) : (
-          <p className="text-xs text-gray-400 mt-1">None chosen: each visit opens with a random wide photo. Open a group and press ★ on a photo to choose one.</p>
+          <p className="text-xs text-gray-400 mt-1">None chosen: the section opens with the first photo in the strip. Open a group and press ★ on a photo to choose one.</p>
         )}
       </div>
       {lead && (
         <div className="flex flex-wrap gap-2">
           {group && <Link to={`/admin/moments/${group.id}`} className={secondaryButton}>Open its group</Link>}
-          <button type="button" onClick={onClear} disabled={busy} className={secondaryButton}>{busy ? 'Saving...' : 'Use a random photo'}</button>
+          <button type="button" onClick={onClear} disabled={busy} className={secondaryButton}>{busy ? 'Saving...' : 'Open with the strip’s first photo'}</button>
         </div>
       )}
     </section>
@@ -185,8 +186,9 @@ function LeadPanel({ lead, groups, busy, onClear }) {
 // ما يعرضه كل مجموعة في الشريط: صورة (المختارة، وإلا أول صورة ظاهرة)، أو مقطعها، أو لا شيء (null)
 const stripItemOf = (group, lead) => {
   if (!group.is_published) return null;
-  if (group.strip_media === 'video') return group.video ? { type: 'video', video: group.video } : null;
-  if (group.strip_media !== 'image') return null;
+  // المقطع ما دام فيديو المجموعة جاهزاً، وإلا صورة كما يفعل الموقع
+  if (group.strip_media === 'video' && group.moment_video?.status === 'ready') return { type: 'video', cover: group.moment_video.cover_url };
+  if (group.strip_media === 'none') return null;
   const usable = (image) => image && image.is_published && image.id !== lead?.id;
   const chosen = usable(group.strip_image) && group.strip_image.moment_group_id === group.id ? group.strip_image : null;
   const image = chosen || (group.images || []).find(usable);
@@ -206,7 +208,7 @@ function StripPreview({ groups, lead, saving, onSave }) {
   const shown = useMemo(() => items.filter(({ item }) => item), [items]);
   const [list, setList] = useState(shown);
   // يُعاد ضبط الترتيب المعروض فقط حين يتغيّر الشريط نفسه (حفظ، أو تغيير عنصر مجموعة)، لا عند سحب بطاقات المجموعات
-  const signature = shown.map(({ group, item }) => `${group.id}:${group.strip_order}:${item.image?.id ?? item.video}`).join('|');
+  const signature = shown.map(({ group, item }) => `${group.id}:${group.strip_order}:${item.image?.id ?? item.cover}`).join('|');
   const [synced, setSynced] = useState(signature);
   if (synced !== signature) {
     setSynced(signature);
@@ -226,7 +228,7 @@ function StripPreview({ groups, lead, saving, onSave }) {
       <h2 id="strip-preview-title" className="text-sm font-semibold text-white flex items-center gap-2"><FiFilm size={16} aria-hidden="true" />Strip after the title</h2>
       <p className="text-xs text-gray-500 mt-1 mb-3">
         The opening photo, then one item per group. Drag the items (or use the arrows) to set their order, then save — the group order below is not affected.
-        Click an item to choose that group’s photo, its video, or nothing.
+        Click an item to open its group and choose its photo, its Clip, or nothing.
       </p>
       <ol className="flex gap-2 overflow-x-auto pb-2" aria-label="Strip order">
         {leadShown && (
@@ -249,7 +251,7 @@ function StripPreview({ groups, lead, saving, onSave }) {
                 className={`${thumb} block ${item.type === 'video' ? 'w-12' : 'w-28'} ${overIndex === index && dragIndex !== index ? 'border-[#ff7a00] ring-2 ring-[#ff7a00]' : 'border-gray-800 hover:border-[#ff7a00]'}`}
                 title={`${group.title.ar}${group.title.en ? ` — ${group.title.en}` : ''}`}
               >
-                <img src={item.type === 'video' ? mediaUrl(item.video, '/loop-poster.webp') : momentThumbUrl(item.image)} alt={`${name}: ${item.type}`} draggable="false" className="w-full h-full object-cover" />
+                <img src={item.type === 'video' ? item.cover : momentThumbUrl(item.image)} alt={`${name}: ${item.type}`} draggable="false" className="w-full h-full object-cover" />
                 {item.type === 'video' && <span className="absolute bottom-1 left-1 text-white drop-shadow"><FiFilm size={12} aria-hidden="true" /></span>}
                 <span className="absolute top-1 left-1 text-[10px] font-bold px-1.5 rounded-full bg-black/70 text-white">{index + 1}</span>
               </Link>
@@ -274,6 +276,79 @@ function StripPreview({ groups, lead, saving, onSave }) {
         <p className="text-xs text-gray-500 mt-2">
           Not in the strip: {items.filter(({ group, item }) => group.is_published && !item).map(({ group }) => group.title.en || group.title.ar).join(', ')}.
         </p>
+      )}
+    </section>
+  );
+}
+
+// الأفلام القصيرة كما تظهر على الموقع (فيديوهات المجموعات المنشورة الجاهزة التي وُضعت هناك)، بترتيبها: تُرتَّب بالسحب
+// (أو الأسهم) ثم الحفظ. لا مشغّل ولا رفع هنا: مكان كل فيديو يُختار من صفحة مجموعته، والنقر يفتحها
+function ShortFilmsPreview({ groups, saving, onSave }) {
+  const shown = useMemo(
+    () => groups
+      .filter((group) => group.moment_video?.placement === 'films')
+      .sort((a, b) => a.moment_video.films_order - b.moment_video.films_order || a.moment_video.id - b.moment_video.id),
+    [groups],
+  );
+  const [list, setList] = useState(shown);
+  const signature = shown.map((group) => `${group.id}:${group.moment_video.films_order}:${group.moment_video.status}:${group.is_published}`).join('|');
+  const [synced, setSynced] = useState(signature);
+  if (synced !== signature) {
+    setSynced(signature);
+    setList(shown);
+  }
+  const { itemProps, overIndex, dragIndex } = useDragSort(list, setList);
+  const changed = !sameOrder(list.map((group) => group.id), shown.map((group) => group.id));
+  const arrow = 'grid place-items-center w-6 h-6 rounded-md bg-gray-800 text-gray-300 hover:bg-gray-700 cursor-pointer disabled:opacity-30 disabled:cursor-default';
+  const move = (index, step) => {
+    const target = index + step;
+    if (target >= 0 && target < list.length) setList(moveItem(list, index, target));
+  };
+
+  return (
+    <section aria-labelledby="films-preview-title" className="mb-6 bg-[#161b22] border border-gray-800 rounded-2xl p-4">
+      <h2 id="films-preview-title" className="text-sm font-semibold text-white flex items-center gap-2"><FiFilm size={16} aria-hidden="true" />Short films</h2>
+      <p className="text-xs text-gray-500 mt-1 mb-3">
+        The videos listed below the strip. Drag them (or use the arrows) to set their order, then save. To add or remove a video, open its group and choose where it appears.
+      </p>
+      {list.length === 0 ? (
+        <p className="text-xs text-gray-500">No Short films yet. Open a group with a video and choose “In Short films”.</p>
+      ) : (
+        <ol className="flex gap-2 overflow-x-auto pb-2" aria-label="Short films order">
+          {list.map((group, index) => {
+            const film = group.moment_video;
+            const name = group.title.en || group.title.ar;
+            const offSite = !group.is_published || film.status !== 'ready';
+            return (
+              <li key={group.id} {...itemProps(index)} className={`shrink-0 flex flex-col items-center gap-1 cursor-grab active:cursor-grabbing transition ${dragIndex === index ? 'opacity-40' : ''}`}>
+                <Link
+                  to={`/admin/moments/${group.id}`}
+                  draggable="false"
+                  className={`relative block w-20 aspect-[9/16] rounded-lg overflow-hidden border bg-[#0d1117] ${overIndex === index && dragIndex !== index ? 'border-[#ff7a00] ring-2 ring-[#ff7a00]' : 'border-gray-800 hover:border-[#ff7a00]'}`}
+                  title={`${group.title.ar}${group.title.en ? ` — ${group.title.en}` : ''}${offSite ? ' (not on the website right now)' : ''}`}
+                >
+                  {film.cover_url && <img src={film.cover_url} alt={`${name}: Short film`} draggable="false" className={`w-full h-full object-cover ${offSite ? 'grayscale opacity-50' : ''}`} />}
+                  <span className="absolute top-1 left-1 text-[10px] font-bold px-1.5 rounded-full bg-black/70 text-white">{index + 1}</span>
+                  {film.duration != null && <span className="absolute bottom-1 right-1 text-[10px] font-bold px-1 rounded bg-black/70 text-white">{formatDuration(film.duration)}</span>}
+                </Link>
+                <span className="max-w-20 truncate text-[10px] text-gray-400">{name}</span>
+                <span className="flex gap-1">
+                  <button type="button" onClick={() => move(index, -1)} disabled={index === 0 || saving} aria-label={`Move ${name} earlier in Short films`} className={arrow}><FiArrowLeft size={12} /></button>
+                  <button type="button" onClick={() => move(index, 1)} disabled={index === list.length - 1 || saving} aria-label={`Move ${name} later in Short films`} className={arrow}><FiArrowRight size={12} /></button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {changed && (
+        <div className="mt-2 p-3 rounded-xl border border-[#ff7a00]/40 bg-[#1f1a14] flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-[#ffb366]">The Short films order has changed. Save it to update the website.</span>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setList(shown)} disabled={saving} className={secondaryButton}>Reset</button>
+            <button type="button" onClick={() => onSave(list.map((group) => group.id))} disabled={saving} className={primaryButton}>{saving ? 'Saving...' : 'Save Short films order'}</button>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -371,13 +446,13 @@ const MomentGroupsAdmin = () => {
     }
   };
 
-  // PUT /admin/moment-images/{id} مع is_lead=false: الافتتاح بصورة عشوائية
+  // PUT /admin/moment-images/{id} مع is_lead=false: الافتتاح بأول صورة في الشريط
   const clearLead = async () => {
     setBusyId('lead');
     try {
       await axiosClient.put(`/admin/moment-images/${lead.id}`, { is_lead: false });
       setLead(null);
-      setNotice({ type: 'success', text: 'The section now opens with a random wide photo.' });
+      setNotice({ type: 'success', text: 'The section now opens with the first photo in the strip.' });
     } catch (error) {
       setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to change the opening photo.') });
     } finally {
@@ -395,6 +470,21 @@ const MomentGroupsAdmin = () => {
       setNotice({ type: 'success', text: 'Strip order saved.' });
     } catch (error) {
       setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to save the strip order.') });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // POST /admin/moment-groups/films-order — يعيد معرّفات المجموعات بترتيب أفلامها
+  const saveFilmsOrder = async (ids) => {
+    setBusyId('films');
+    try {
+      const response = await axiosClient.post('/admin/moment-groups/films-order', { groups: ids });
+      const position = new Map((response.data.data || []).map((groupId, index) => [groupId, index]));
+      setGroups((prev) => prev.map((g) => (position.has(g.id) ? { ...g, moment_video: { ...g.moment_video, films_order: position.get(g.id) } } : g)));
+      setNotice({ type: 'success', text: 'Short films order saved.' });
+    } catch (error) {
+      setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to save the Short films order.') });
     } finally {
       setBusyId(null);
     }
@@ -426,8 +516,8 @@ const MomentGroupsAdmin = () => {
           <span className="text-xs text-gray-400">Admin /</span>
           <h1 className="text-xl font-bold text-white">Real Moments <span className="text-gray-500 font-normal" dir="rtl">لحظات حقيقية</span></h1>
           <p className="text-sm text-gray-400 mt-1 max-w-2xl">
-            Photo groups shown in the homepage “Real moments” section. The scrolling strip shows the opening photo, then one photo or video per group in the group order;
-            every other photo follows in the collage below, groups in order with each group’s photos shuffled on every visit.
+            Photo groups shown in the homepage “Real moments” section. The scrolling strip shows the opening photo, then one photo or Clip per group;
+            the Short films follow below. Both show exactly what you choose here, in your order, on every visit.
           </p>
         </div>
         <button type="button" onClick={() => { setCreating(true); closePanel(); }} className={primaryButton}>
@@ -476,6 +566,7 @@ const MomentGroupsAdmin = () => {
         <>
           <LeadPanel lead={lead} groups={groups} busy={busyId === 'lead'} onClear={clearLead} />
           <StripPreview groups={groups} lead={lead} saving={busyId === 'strip'} onSave={saveStripOrder} />
+          <ShortFilmsPreview groups={groups} saving={busyId === 'films'} onSave={saveFilmsOrder} />
           <p className="text-xs text-gray-500 mb-3">{groups.length} group{groups.length === 1 ? '' : 's'} · {totalPhotos} photo{totalPhotos === 1 ? '' : 's'} · drag the cards or use the arrows to reorder.</p>
           <ul className="grid gap-4 lg:grid-cols-2">
             {groups.map((group, index) => (

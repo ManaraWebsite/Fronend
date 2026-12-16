@@ -6,6 +6,7 @@ import SectionLink from './SectionLink';
 import { Kicker } from './brand';
 import { EASE, reveal } from '../lib/brand';
 import { announceIntent } from '../lib/contactIntent';
+import { SECTIONS } from '../lib/sections';
 
 // مستكشف الخدمات: قائمة الخدمات الأربع (من translations.servicesCards، بالترتيب نفسه) ولوحة تعرض المختارة
 // برسم خطي خاص بها يُرسم عند اختيارها، ووصفها الفعلي، وخطوة تالية مناسبة:
@@ -128,7 +129,7 @@ function Services() {
                   <p className="service-panel-count" aria-hidden="true">{String(active + 1).padStart(2, '0')} <span>/ {String(cards.length).padStart(2, '0')}</span></p>
                   <h3 className="mt-2 text-2xl md:text-3xl font-bold text-brand-purple">{item.title}</h3>
                   <p className="mt-4 text-gray-600 text-base md:text-lg leading-8 max-w-xl">{item.desc}</p>
-                  {service.next === 'workshops' ? (
+                  {service.next === 'workshops' && SECTIONS.workshops ? (
                     <SectionLink id="workshops" className="service-cta">
                       {isAr ? 'تصفّح الورش المتاحة' : 'Browse available workshops'}
                       <FiArrowUpRight aria-hidden="true" className={isAr ? '-scale-x-100' : ''} />

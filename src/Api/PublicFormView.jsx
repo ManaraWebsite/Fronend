@@ -9,11 +9,12 @@ import { resolveMediaUrl } from '../lib/media';
 import { BrandCover, CoverImage } from '../Component/brand';
 import { getValidationErrors } from '../lib/apiError';
 import { SITE_TITLE } from '../lib/tagline';
+import { SECTIONS } from '../lib/sections';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // SubmitFormRequest: PDF حتى 5 MB
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/; // نفس فحص نموذج التواصل؛ الـ backend يتحقق نهائياً
 // وجهة «رجوع» حين لا توجد صفحة سابقة داخل الموقع (فتح الرابط مباشرة أو في تبويب جديد): قائمة الورش
-const BACK_FALLBACK = '/#workshops';
+const BACK_FALLBACK = SECTIONS.workshops ? '/#workshops' : '/';
 
 const copy = {
   AR: {

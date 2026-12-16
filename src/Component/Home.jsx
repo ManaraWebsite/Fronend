@@ -10,6 +10,7 @@ import Activities from './Activities';
 import LatestPostsSection from './LatestPostsSection';
 import UserWorkshops from './UserWorkshops';
 import Splash from './Splash';
+import { SECTIONS } from '../lib/sections';
 
 // شاشة الافتتاح تنتهي عند اكتمال التحميل بشرط أن تُعرض مدة كافية لتكتمل حركة الشعار، مع حد أقصى حتى لا تحجب المحتوى
 const SPLASH_MIN_MS = 1500;
@@ -77,11 +78,11 @@ const Home = () => {
       <Navbar />
       <main ref={mainRef}>
         <HeroSection ready={!isLoading} />
-        <UserWorkshops />
-        <Services />
+        {SECTIONS.workshops && <UserWorkshops />}
+        {SECTIONS.services && <Services />}
         <Activities />
         <SuccessStories />
-        <LatestPostsSection />
+        {SECTIONS.posts && <LatestPostsSection />}
         <Contact />
       </main>
       <Footer />

@@ -6,7 +6,7 @@ import {
 import axiosClient from './axiosClient';
 import { getApiErrorMessage } from '../lib/apiError';
 import { resolveMediaUrl } from '../lib/media';
-import { mediaUrl } from '../content/activities';
+import MomentVideoPanel from './MomentVideoPanel';
 import { MOMENT_IMAGE_ACCEPT, momentFileError, momentThumbUrl, uploadPercent } from '../lib/images';
 import useObjectUrl from '../hooks/useObjectUrl';
 import useDragSort, { moveItem } from '../hooks/useDragSort';
@@ -84,7 +84,7 @@ function ImageTile({ image, index, count, inStrip, dragProps, isOver, isDragging
             onClick={onLead}
             aria-pressed={image.is_lead}
             aria-label={image.is_lead ? `Stop using ${position.toLowerCase()} as the opening photo` : `Use ${position.toLowerCase()} as the opening photo`}
-            title={image.is_lead ? 'Opening photo — click to use a random one instead' : 'Use as the opening photo (first after the title)'}
+            title={image.is_lead ? 'Opening photo — click to open with the first photo in the strip instead' : 'Use as the opening photo (first after the title)'}
             className={`${control} ${image.is_lead ? '!bg-[#ff7a00]' : ''}`}
           >
             <FiStar size={14} />
@@ -97,8 +97,9 @@ function ImageTile({ image, index, count, inStrip, dragProps, isOver, isDragging
   );
 }
 
-// ما تعرضه المجموعة في الشريط بعد العنوان: صورة (يختارها الأدمن، أو أول صورة تلقائياً)، أو مقطعها، أو لا شيء.
-// كل تغيير يُحفظ مباشرة: PUT /admin/moment-groups/{id} مع strip_media و strip_image_id
+// ما تعرضه المجموعة في الشريط بعد العنوان: صورة (يختارها الأدمن، أو أول صورة تلقائياً)، أو مقطع فيديوها (Clip)، أو لا شيء.
+// كل تغيير يُحفظ مباشرة: PUT /admin/moment-groups/{id} مع strip_media و strip_image_id. اختيار المقطع هنا هو نفسه وضع
+// الفيديو في الشريط من لوحة الفيديو، فيخرج من الأفلام القصيرة.
 const effectiveStripImageId = (group, images) => {
   if (group.strip_media !== 'image') return null;
   const chosen = images.find((image) => image.id === group.strip_image_id && image.is_published && !image.is_lead);
@@ -107,6 +108,7 @@ const effectiveStripImageId = (group, images) => {
 
 function StripPanel({ group, images, busy, onChange }) {
   const mode = group.strip_media || 'image';
+  const clip = group.moment_video?.status === 'ready' ? group.moment_video : null;
   const shownId = effectiveStripImageId(group, images);
   const option = (value, label, hint, disabled = false) => (
     <label className={`flex-1 min-w-[10rem] flex items-start gap-2 p-3 rounded-xl border cursor-pointer transition ${mode === value ? 'border-[#ff7a00] bg-[#ff7a00]/10' : 'border-gray-800 hover:border-gray-600'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}>
@@ -122,19 +124,21 @@ function StripPanel({ group, images, busy, onChange }) {
     <section aria-labelledby="strip-title" className="mb-8 bg-[#161b22] border border-gray-800 rounded-2xl p-4 md:p-6 space-y-4">
       <div>
         <h2 id="strip-title" className="text-sm font-semibold text-white flex items-center gap-2"><FiFilm size={16} aria-hidden="true" />In the strip after the title</h2>
-        <p className="text-xs text-gray-500 mt-1">After the opening photo, the strip shows one item from each group, in the group order. Choose what this group shows. The rest of its photos appear in the collage below, shuffled on each visit.</p>
+        <p className="text-xs text-gray-500 mt-1">After the opening photo, the strip shows one item from each group, in the strip order set on the groups page. Choose what this group shows. Only these items appear on the website, the same on every visit.</p>
       </div>
       <div className="flex flex-wrap gap-3" role="radiogroup" aria-labelledby="strip-title">
         {option('image', 'A photo', 'One photo of this group')}
-        {option('video', 'Its video', group.video ? 'The group’s short looping video' : 'This group has no video', !group.video)}
+        {option('video', 'Its Clip', clip ? 'The 6-second Clip of the group’s video (it leaves Short films)' : group.moment_video ? 'The group’s video is not ready yet' : 'Upload a video below first', !clip && mode !== 'video')}
         {option('none', 'Nothing', 'Skip this group in the strip')}
       </div>
 
-      {mode === 'video' && group.video && (
+      {mode === 'video' && (clip ? (
         <div className="w-24 aspect-[9/16] rounded-xl overflow-hidden border border-gray-800 bg-[#0d1117]">
-          <img src={mediaUrl(group.video, '/loop-poster.webp')} alt="Video poster" className="w-full h-full object-cover" />
+          <img src={clip.cover_url} alt="Clip cover" className="w-full h-full object-cover" />
         </div>
-      )}
+      ) : (
+        <p className="text-xs text-yellow-400">The group’s video is not ready, so the strip shows its first visible photo until it is.</p>
+      ))}
 
       {mode === 'image' && (
         images.length === 0 ? (
@@ -364,6 +368,9 @@ const MomentGroupImages = () => {
   const [savingOrder, setSavingOrder] = useState(false);
   const [savingStrip, setSavingStrip] = useState(false);
 
+  // لوحة الفيديو تعيد المجموعة كاملة؛ الصور تبقى في حالتها الخاصة (ترتيب غير محفوظ مثلاً)
+  const applyGroup = useCallback((updated) => setGroup((prev) => ({ ...prev, ...updated, images: prev?.images })), []);
+
   const applyImages = (list) => {
     setImages(list);
     setSavedOrder(list.map((image) => image.id));
@@ -416,7 +423,7 @@ const MomentGroupImages = () => {
     const known = new Set(queue.map((item) => `${item.file.name}:${item.file.size}:${item.file.lastModified}`));
     files.forEach((file) => {
       const signature = `${file.name}:${file.size}:${file.lastModified}`;
-      const problem = momentFileError(file);
+      const problem = file.type.startsWith('video/') ? `"${file.name}" is a video. Upload it in the Video section above.` : momentFileError(file);
       if (problem) problems.push(problem);
       else if (known.has(signature)) problems.push(`"${file.name}" is already selected.`);
       else {
@@ -509,8 +516,8 @@ const MomentGroupImages = () => {
     try {
       const response = await axiosClient.put(`/admin/moment-groups/${groupId}`, values);
       const updated = response.data.data;
-      setGroup((prev) => ({ ...prev, strip_media: updated.strip_media, strip_image_id: updated.strip_image_id }));
-      const text = { image: 'The strip will show a photo from this group.', video: 'The strip will show this group’s video.', none: 'This group is skipped in the strip.' }[updated.strip_media];
+      setGroup((prev) => ({ ...prev, strip_media: updated.strip_media, strip_image_id: updated.strip_image_id, moment_video: updated.moment_video }));
+      const text = { image: 'The strip will show a photo from this group.', video: 'The strip will show this group’s Clip.', none: 'This group is skipped in the strip.' }[updated.strip_media];
       setNotice({ type: 'success', text });
     } catch (error) {
       setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to save the strip choice.') });
@@ -540,8 +547,8 @@ const MomentGroupImages = () => {
       const response = await axiosClient.put(`/admin/moment-images/${image.id}`, { is_lead: !image.is_lead });
       const updated = response.data.data;
       setImages((prev) => prev.map((item) => (item.id === updated.id ? updated : { ...item, is_lead: updated.is_lead ? false : item.is_lead })));
-      const hiddenNote = !updated.is_published || !group.is_published ? ' It is hidden, so the website opens with a random photo until you show it.' : '';
-      setNotice({ type: 'success', text: updated.is_lead ? `This is now the opening photo, shown first after the title.${hiddenNote}` : 'The section now opens with a random wide photo.' });
+      const hiddenNote = !updated.is_published || !group.is_published ? ' It is hidden, so the website opens with the first photo in the strip until you show it.' : '';
+      setNotice({ type: 'success', text: updated.is_lead ? `This is now the opening photo, shown first after the title.${hiddenNote}` : 'The section now opens with the first photo in the strip.' });
     } catch (error) {
       setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to change the opening photo.') });
     } finally {
@@ -597,6 +604,8 @@ const MomentGroupImages = () => {
       )}
 
       <StripPanel group={group} images={images} busy={savingStrip} onChange={saveStrip} />
+
+      <MomentVideoPanel group={group} onGroup={applyGroup} onNotice={setNotice} />
 
       {/* الرفع */}
       <section aria-labelledby="upload-title" className="mb-8 bg-[#161b22] border border-gray-800 rounded-2xl p-4 md:p-6 space-y-4">

@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axiosClient from '../Api/axiosClient';
 import { buildMoments } from '../content/activities';
 
-// GET /moments — الشريط كما اختاره الأدمن (strip)، وبقية الصور (more: المجموعات بترتيبها وصور كل مجموعة بترتيب عشوائي
-// في كل زيارة)، مع المجموعات المنشورة بترتيبها.
+// GET /moments — الشريط (strip) والأفلام القصيرة (films) كما اختارها الأدمن ورتّبها، مع المجموعات المنشورة بترتيبها.
 // status: loading | ready | empty | error
 export function useMoments() {
   const [moments, setMoments] = useState(null);
@@ -16,8 +15,8 @@ export function useMoments() {
         if (cancelled) return;
         const strip = Array.isArray(response.data?.strip) ? response.data.strip : [];
         const groups = Array.isArray(response.data?.groups) ? response.data.groups : [];
-        const rest = Array.isArray(response.data?.more) ? response.data.more : [];
-        const built = buildMoments(strip, groups, rest);
+        const films = Array.isArray(response.data?.films) ? response.data.films : [];
+        const built = buildMoments(strip, groups, films);
         setMoments(built);
         setStatus(built.strip.length ? 'ready' : 'empty');
       })

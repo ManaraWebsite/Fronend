@@ -363,10 +363,14 @@ body {
 /* طابع كل فصل: الثالث أبرد ومتقطع بصرياً (احتياج لم يُلبَّ بعد) */
 .manara-chapter--limit .manara-chapter--limit .manara-em { background-image: repeating-linear-gradient(90deg, var(--color-brand-orange) 0 6px, transparent 6px 10px); }
 
-.manara-actions { display: flex; flex-wrap: wrap; gap: .9rem 1.2rem; align-items: center; margin-top: 1.5rem; font-size: .9rem; }
-.manara-primary { padding: 1rem 1.5rem; border-radius: 2rem; background: var(--color-brand-orange); color: var(--color-brand-night); font-weight: 700; display: inline-flex; gap: 1rem; transition: background-color .2s ease, transform .2s ease; }
+/* زرّا المشاركة: ارتفاع ثابت والنص في منتصفه أفقياً وعمودياً. DIN Next يرسم الحروف أسفل منتصف السطر بـ~0.115em (قياساً)،
+   فحشوة سفلية بضعفها (0.23em) ترفع النص إلى منتصف الزر بصرياً */
+.manara-actions { display: flex; flex-wrap: wrap; gap: .9rem 1.2rem; align-items: center; margin-top: 1.5rem; font-size: 1.05rem; }
+.manara-primary, .manara-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .75rem; height: 3.5rem; padding: 0 1.75rem .23em;
+  border-radius: 2rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.manara-primary { background: var(--color-brand-orange); color: var(--color-brand-night); transition: background-color .2s ease, transform .2s ease; }
 .manara-primary:hover { background: var(--color-brand-orange-light); }
-.manara-secondary { padding: .95rem 1.35rem; border-radius: 2rem; border: 1px solid color-mix(in srgb, var(--color-brand-orange) 55%, transparent); color: var(--color-brand-tint); font-weight: 700;
+.manara-secondary { border: 1px solid color-mix(in srgb, var(--color-brand-orange) 55%, transparent); color: var(--color-brand-tint);
   transition: background-color .2s ease, border-color .2s ease, transform .2s ease; }
 .manara-secondary:hover { background: color-mix(in srgb, var(--color-brand-orange) 14%, transparent); border-color: var(--color-brand-orange); }
 .manara-primary:active, .manara-secondary:active { transform: scale(.97); }
@@ -524,6 +528,13 @@ body {
 .brand-kicker-line { display: block; width: 36px; height: 2px; margin-inline-start: 4px; border-radius: 2px; transform-origin: left;
   background: linear-gradient(90deg, var(--color-brand-orange), transparent); }
 [dir="rtl"] .brand-kicker-line { transform-origin: right; background: linear-gradient(270deg, var(--color-brand-orange), transparent); }
+/* الشعاع أول عنوان القسم نفسه (SectionHeading titleBeam، والتواصل): --title يضبط موضعه، و--white يلوّنه أبيض */
+/* DIN Next يرسم الحروف أسفل منتصف السطر: مركز الحبر أدنى من منتصف صندوق السطر بـ~0.11em بالعربية و~0.12em بالإنجليزية (قياساً)،
+   فنُنزل الشعاع بالمقدار نفسه ليتوسط الحروف لا الصندوق */
+.brand-beam--title { flex: none; translate: 0 .115em; }
+.brand-beam--white .brand-kicker-dot { background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .18); }
+.brand-beam--white .brand-kicker-line { background: linear-gradient(90deg, #fff, transparent); }
+[dir="rtl"] .brand-beam--white .brand-kicker-line { background: linear-gradient(270deg, #fff, transparent); }
 
 /* غلاف بديل بهوية منارة */
 .brand-cover { position: relative; overflow: hidden; display: grid; place-items: center; isolation: isolate; }
@@ -631,6 +642,15 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --story-outro: 90svh; }
+}
+/* حين تُخفى الورش والخدمات (lib/sections.js) تتبع «لحظات حقيقية» المشهدَ مباشرة: نفس التدرّج يصعد فوق آخر --story-overlap
+   من المشهد كطبقة فوق القسم (لا بهامش سالب، حتى لا يتغيّر موضع القسم ولا قياسات تثبيته)، وينتهي ببنفسجي مسرح القسم */
+.manara-journey + .reel-section { z-index: 1; }
+.manara-journey + .reel-section::before {
+  --dawn: var(--color-brand-purple-dark);
+  content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: var(--story-overlap); pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--dawn) 22%, transparent) 22%, color-mix(in srgb, var(--dawn) 60%, transparent) 50%,
+    color-mix(in srgb, var(--dawn) 92%, transparent) 78%, var(--dawn) 100%);
 }
 
 /* ---------- الخدمات: مستكشف ---------- */
@@ -844,6 +864,9 @@ a.contact-channel-value:hover { color: var(--color-brand-orange-light); }
 .reel-track { position: relative; }
 .reel-stage { position: sticky; top: 0; overflow: hidden; background: var(--color-brand-purple-dark); --M: clamp(16px, 5vw, 80px); }
 .reel-night { position: absolute; inset: 0; background: var(--color-brand-night); opacity: 0; overflow: hidden; }
+/* وهج اللقطة يتلاشى أسفل المسرح إلى لون السماء نفسه الذي يبدأ به ما بعده (الأفلام): لا حدّ بين المسرح والقسم التالي */
+.reel-night::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 40%; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--color-brand-night) 55%, transparent) 55%, var(--color-brand-night) 100%); }
 .reel-glow { position: absolute; inset: -15%; width: 130%; height: 130%; object-fit: cover; filter: blur(70px) saturate(1.15); opacity: .3; animation: reel-glow-in .8s ease both; }
 @keyframes reel-glow-in { from { opacity: 0; } to { opacity: .3; } }
 .reel-aperture { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -929,25 +952,25 @@ a.contact-channel-value:hover { color: var(--color-brand-orange-light); }
 .reel-status-retry:focus-visible { outline: 2px solid var(--color-brand-orange-light); outline-offset: 3px; border-radius: .25rem; }
 @media (prefers-reduced-motion: reduce) { .reel-status-spinner { animation-duration: 2.4s; } }
 
-/* المرحلة الثانية: بقية اللقطات (تكوين تحريري غير متماثل يكمل ترقيم الشريط) ثم الأفلام؛ تنتهي ببنفسجي «أصوات من الميدان» */
-.reel-more { padding: clamp(3rem, 7vw, 6rem) 0 clamp(4rem, 8vw, 7rem); background: linear-gradient(180deg, var(--color-brand-night) 0%, var(--color-brand-night) 55%, var(--color-brand-purple) 100%); }
-.reel-more-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3.5rem 1.5rem; align-items: start; list-style: none; margin: 0; padding: 0; }
-.reel-more-item { position: relative; padding-bottom: 1.8rem; }
-.reel-more-item .reel-frame-media { aspect-ratio: var(--ar); }
-.reel-more-item .reel-caption { top: auto; bottom: 0; inset-inline-start: 0; opacity: 1; white-space: normal; }
-/* إيقاع من خمس لقطات يتكرر: كبيرة وطويلة، ثم ثلاث متدرجة الارتفاع */
-.reel-more-item:nth-child(5n + 1) { grid-column: 1 / span 7; }
-.reel-more-item:nth-child(5n + 2) { grid-column: 9 / span 4; margin-top: 4rem; }
-.reel-more-item:nth-child(5n + 3) { grid-column: 1 / span 5; }
-.reel-more-item:nth-child(5n + 4) { grid-column: 6 / span 3; margin-top: 3rem; }
-.reel-more-item:nth-child(5n) { grid-column: 9 / span 4; margin-top: 7rem; }
-.reel-more-item img { transition: transform .9s cubic-bezier(.22, 1, .36, 1); }
-.reel-more-item .reel-frame-media:hover img { transform: scale(1.03); }
-.reel-more-actions { display: flex; justify-content: center; margin-top: 3rem; }
-.reel-more-button { display: inline-flex; align-items: center; gap: .6rem; padding: .8rem 1.4rem; border-radius: 2rem; border: 1px solid rgb(255 255 255 / .25); color: #fff; font-weight: 700; font-size: .9rem; cursor: pointer; transition: border-color .2s ease, color .2s ease; }
-.reel-more-button:hover { border-color: var(--color-brand-orange-light); color: var(--color-brand-orange-light); }
-.reel-more-button:focus-visible { outline: 2px solid var(--color-brand-orange-light); outline-offset: 3px; }
-.reel-films { margin-top: clamp(3rem, 6vw, 5rem); padding-top: 1.5rem; border-top: 1px solid rgb(255 255 255 / .12); }
+/* الأفلام القصيرة تحت الشريط مباشرة؛ تنتهي ببنفسجي «أصوات من الميدان» */
+/* خلف الأفلام لون واحد ثابت (سماء القسم نفسه)، ثم في المسافة أسفلها (--reel-fade) تدرّج واحد متسارع ثم متباطئ
+   (smoothstep، ممزوج في oklab) ينتهي ببنفسجي «أصوات من الميدان» تماماً عند بدايته: عنوان القسم التالي على لونه الفاتح،
+   ولا تظهر بداية التدرّج ولا نهايته كحدّ */
+.reel-more { --reel-fade: clamp(10rem, 18vw, 18rem); padding: clamp(1.5rem, 3vw, 2.5rem) 0 var(--reel-fade);
+  background:
+    linear-gradient(180deg,
+    var(--color-brand-night) 0%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 2.8%) 10%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 10.4%) 20%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 21.6%) 30%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 35.2%) 40%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 50%) 50%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 64.8%) 60%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 78.4%) 70%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 89.6%) 80%,
+    color-mix(in oklab, var(--color-brand-night), var(--color-brand-purple) 97.2%) 90%,
+    var(--color-brand-purple) 100%) 0 100% / 100% var(--reel-fade) no-repeat,
+    var(--color-brand-night); }
 .reel-films-label { font-size: .85rem; font-weight: 700; color: var(--color-brand-orange-light); margin-bottom: 1.25rem; }
 .reel-films ul { display: grid; grid-template-columns: repeat(5, minmax(0, 15rem)); gap: 1.25rem; list-style: none; margin: 0; padding: 0; }
 .reel-film { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 1rem; overflow: hidden; background: var(--color-brand-surface); cursor: pointer; }
@@ -962,15 +985,12 @@ a.contact-channel-value:hover { color: var(--color-brand-orange-light); }
 @media (max-width: 767px) {
   .reel-ribbon li { padding: .3rem .55rem .4rem; font-size: .7rem; }
   .reel-frames { --soft: 2px; } /* لقطات أصغر: ضبابية أخف */
-  .reel-more-grid { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
-  .reel-more-item { grid-column: auto !important; margin-top: 0 !important; }
-  .reel-more-item:nth-child(even) { width: 78%; justify-self: end; }
   .reel-films ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
   .reel-film-meta { flex-direction: column; inset-inline: .5rem; bottom: .5rem; font-size: .7rem; }
   .reel-film-play { width: 2.6rem; height: 2.6rem; font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reel-more-item img, .reel-film img { transition: none; }
+  .reel-film img { transition: none; }
   .reel-glow { animation: none; }
 }
 
@@ -1108,4 +1128,95 @@ video.lightbox-media { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .footer-icon, .footer-link, .footer-dev, .footer-dev svg { transition: none; }
+}
+
+/* ---------- أصوات من الميدان: شريط متحرك (SuccessStories.jsx) ----------
+   كل صف مسار بعرض الشاشة يحمل دورتين متطابقتين من البطاقات؛ التحريك بمقدار دورة واحدة (-50%) يعيد المشهد كما بدأ فلا قفزة.
+   الحشوة في نهاية المسار تساوي الفجوة حتى تكون الدورتان بعرض متساوٍ تماماً. الحواف تتلاشى بقناع بدل حدّ مقطوع. */
+.voices-section { padding: 6rem 0; color: #fff; background: var(--color-brand-purple); overflow: hidden; }
+.voices-marquee { display: flex; flex-direction: column; gap: 1.25rem; }
+.voices-row { --voices-gap: 1.25rem; overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.voices-track { display: flex; align-items: stretch; gap: var(--voices-gap); padding-inline-end: var(--voices-gap); width: max-content;
+  animation: voices-scroll var(--voices-duration, 60s) linear infinite; }
+.voices-row--reverse .voices-track { animation-direction: reverse; }
+.voices-row:hover .voices-track,
+.voices-row:focus-within .voices-track { animation-play-state: paused; }
+@keyframes voices-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* تقليل الحركة: صف واحد ثابت يُمرَّر أفقياً */
+.voices-row--still { overflow-x: auto; scroll-snap-type: x proximity; padding-inline: 1.5rem; mask-image: none; }
+.voices-row--still .voices-track { animation: none; padding-inline-end: 0; }
+.voices-row--still .voice-card { scroll-snap-align: center; }
+
+.voice-card { position: relative; display: flex; flex-direction: column; width: clamp(17rem, 78vw, 23rem); margin: 0; padding: 1.75rem;
+  border-radius: 1.5rem; border: 1px solid rgb(255 255 255 / .1); background: rgb(255 255 255 / .05);
+  transition: border-color .3s ease, background-color .3s ease; }
+.voice-card:hover { border-color: color-mix(in srgb, var(--color-brand-orange) 55%, transparent); background: rgb(255 255 255 / .08); }
+.voice-mark { font-size: 1.6rem; color: var(--color-brand-orange); opacity: .85; }
+.voice-quote { margin: 1rem 0 0; flex: 1; }
+.voice-quote p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.85; color: rgb(255 255 255 / .9); }
+.voice-more { align-self: flex-start; margin-top: .75rem; font-size: .85rem; font-weight: 700; color: var(--color-brand-orange-light);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.voice-more:hover { color: #fff; }
+.voice-more:focus-visible, .voice-dialog-close:focus-visible { outline: 2px solid var(--color-brand-orange-light); outline-offset: 3px; border-radius: .5rem; }
+.voice-person { display: flex; align-items: center; gap: .85rem; margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid rgb(255 255 255 / .1); }
+.voice-avatar { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; overflow: hidden; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-brand-orange) 45%, transparent); background: color-mix(in srgb, var(--color-brand-orange) 18%, transparent);
+  color: var(--color-brand-orange-light); font-weight: 700; font-size: 1.1rem; }
+.voice-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.voice-name { display: block; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-role { display: block; font-size: .8rem; color: var(--color-brand-orange-light); }
+
+.voice-dialog { width: min(40rem, calc(100vw - 2rem)); max-height: calc(100svh - 2rem); margin: auto; padding: 0; border: 1px solid var(--color-brand-line);
+  border-radius: 1.5rem; background: var(--color-brand-purple-dark); color: #fff; }
+.voice-dialog::backdrop { background: rgb(5 3 14 / .75); backdrop-filter: blur(4px); }
+.voice-dialog-body { position: relative; padding: 2.5rem clamp(1.5rem, 5vw, 2.75rem) 2.25rem; }
+.voice-dialog-close { position: absolute; top: 1rem; inset-inline-end: 1rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+  border-radius: 50%; color: var(--color-brand-tint); background: rgb(255 255 255 / .06); }
+.voice-dialog-close:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.voice-dialog-quote { margin-top: 1rem; font-size: 1.15rem; line-height: 2; color: rgb(255 255 255 / .92); white-space: pre-line; }
+
+@media (prefers-reduced-motion: reduce) {
+  .voices-track { animation: none; }
+  .voice-card { transition: none; }
+}
+
+/* ---------- الصفحة الرئيسية بلا شريط تنقل (Navbar.jsx + SectionRail.jsx) ----------
+   الزاويتان: الشعار وحده بظل ناعم (يتلاشى فوق قسم التواصل الفاتح)، واللغة مع «ادعم منارة» في كبسولة زجاجية صغيرة.
+   سكة المنارات: خط عمودي في طرف الشاشة بنقطة لكل قسم؛ يمتلئ بضوء برتقالي (رأسه أكثر إضاءة) مع التمرير،
+   والنقطة الحالية تتوهّج كمصباح المنارة، والتي تجاوزناها مضاءة بالأبيض. الاسم يظهر عند المرور أو التركيز. */
+.corner-logo { transition: opacity .4s ease, visibility .4s; }
+.corner-logo img { filter: drop-shadow(0 2px 10px rgb(12 8 32 / .65)); }
+.corner-logo.is-faded { opacity: 0; visibility: hidden; }
+.corner-chip { border-radius: 999px; background: rgb(29 21 64 / .55); border: 1px solid rgb(255 255 255 / .1);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .5); }
+
+.section-rail { position: fixed; z-index: 40; top: 50%; inset-inline-end: clamp(14px, 2.2vw, 32px); width: 26px; height: min(46vh, 380px);
+  translate: 0 -50%; transition: opacity .5s ease, translate .5s ease; }
+.section-rail.is-hidden { opacity: 0; pointer-events: none; }
+/* كبسولة زجاجية خلف السكة (كالزاويتين): تبقى النقاط البيضاء مقروءة فوق الأقسام الفاتحة (التواصل) */
+.section-rail::before { content: ''; position: absolute; inset: -8px -4px; border-radius: 999px; background: rgb(29 21 64 / .55);
+  border: 1px solid rgb(255 255 255 / .1); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.section-rail-track { position: absolute; inset-block: 13px; inset-inline-start: 12px; width: 2px; border-radius: 2px; background: rgb(255 255 255 / .14); overflow: hidden; }
+.section-rail-fill { display: block; height: 100%; transform-origin: top;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand-orange) 30%, transparent), var(--color-brand-orange) 85%, #ffd9bd); }
+.section-rail-list { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
+.section-rail-dot { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; }
+.section-rail-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / .3);
+  transition: width .35s ease, height .35s ease, background-color .35s ease, box-shadow .35s ease; }
+.section-rail-dot.is-past::before { background: #fff; }
+.section-rail-dot.is-active::before { width: 12px; height: 12px; background: var(--color-brand-orange);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-brand-orange) 22%, transparent), 0 0 18px 2px color-mix(in srgb, var(--color-brand-orange) 55%, transparent); }
+.section-rail-dot:hover::before { background: var(--color-brand-orange-light); }
+.section-rail-dot:focus-visible { outline: 2px solid var(--color-brand-orange-light); outline-offset: 2px; }
+/* الاسم إلى جهة المحتوى من النقطة */
+.section-rail-label { position: absolute; top: 50%; inset-inline-end: calc(100% + .4rem); translate: 0 -50%; padding: .3rem .75rem .45rem; border-radius: 999px;
+  white-space: nowrap; font-size: .8rem; font-weight: 700; color: #fff; background: rgb(29 21 64 / .8); border: 1px solid rgb(255 255 255 / .1);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; scale: .92; pointer-events: none; transition: opacity .25s ease, scale .25s ease; }
+.section-rail-dot:hover .section-rail-label, .section-rail-dot:focus-visible .section-rail-label { opacity: 1; scale: 1; }
+/* على الهاتف المحتوى يملأ العرض: لا سكة، والقائمة من زر القائمة في الزاوية */
+@media (max-width: 767px) { .section-rail { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .section-rail, .section-rail-dot::before, .section-rail-label { transition: none; }
 }

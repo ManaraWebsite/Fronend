@@ -7,6 +7,7 @@ import { LanguageContext } from '../LanguageContext';
 import { announceIntent } from '../lib/contactIntent';
 import { TAGLINE } from '../lib/tagline';
 import SectionLink from './SectionLink';
+import { SECTIONS } from '../lib/sections';
 
 // التذييل يقول من هي منارة ولماذا وُجدت وماذا تقدّم، ثم كيف يستكشفها الزائر أو يشارك فيها.
 // النصوص من محتوى الموقع نفسه: عبارة الإيمان من «حكاية منارة» (نص معتمد من الفريق)،
@@ -33,7 +34,7 @@ const EXPLORE = [
   { id: 'workshops', AR: 'ورش العمل', EN: 'Workshops' },
   { id: 'activities', AR: 'لحظات حقيقية', EN: 'Real moments' },
   { id: 'posts', AR: 'المنشورات', EN: 'Posts' },
-];
+].filter((link) => SECTIONS[link.id] !== false);
 
 // intent يحدد موضوع رسالة التواصل ونصها المقترح (Contact)
 const INVOLVE = [

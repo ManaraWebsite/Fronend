@@ -30,7 +30,7 @@ export const translations = {
     teamDesc: "نخبة من المهندسين والمبدعين الذين يسعون لإحداث تغيير تقني ملموس.",
     
     contactTitle: "ابق على اتصال بنبضنا",
-    contactDesc: "نحن هنا للإجابة على استفساراتكم ودعم طموحاتكم التقنية بكل السبل المتاحة",
+    contactDesc: "ادعم منارة ليصل نورها إلى طلاب أكثر: بالتطوّع، أو الشراكة، أو التبرّع، أو بفكرة تفتح لهم فرصة جديدة.",
     namePlaceholder: "أدخل اسمك هنا",
     emailPlaceholder: "example@mail.com",
     messagePlaceholder: "كيف يمكننا مساعدتك اليوم؟",
@@ -83,7 +83,7 @@ export const translations = {
     teamDesc: "A group of elite engineers and creators striving to make a tangible technical change",
 
     contactTitle: "Stay in touch with our pulse",
-    contactDesc: "We are here to answer your inquiries and support your technical ambitions in every possible way",
+    contactDesc: "Help Manara's light reach more students, by volunteering, partnering, donating, or sharing an idea that opens a new door for them.",
     namePlaceholder: "Enter your name here",
     emailPlaceholder: "example@mail.com",
     messagePlaceholder: "How can we help you today?",
