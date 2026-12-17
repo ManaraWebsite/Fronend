@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  FiArrowDown, FiArrowLeft, FiArrowRight, FiArrowUp, FiCheck, FiEdit2, FiEye, FiEyeOff, FiFilm, FiImage, FiMove, FiPlus, FiStar, FiTrash2, FiX,
+  FiArrowLeft, FiArrowRight, FiCheck, FiEdit2, FiEye, FiEyeOff, FiFilm, FiImage, FiPlus, FiStar, FiTrash2, FiX,
 } from 'react-icons/fi';
 import axiosClient from './axiosClient';
 import { getApiErrorMessage } from '../lib/apiError';
@@ -80,16 +80,32 @@ function DeleteGroupPanel({ group, groups, busy, onConfirm, onCancel }) {
   );
 }
 
-function GroupCard({ group, index, count, groups, busy, editing, deleting, dragProps, isOver, isDragging, onMove, onEdit, onSave, onToggle, onDelete, onConfirmDelete, onCancel }) {
+// هل للمجموعة فيديو؟ ومكانه على الموقع، وحالته ما دام لم يجهز بعد
+function VideoBadge({ video }) {
+  if (!video) {
+    return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-800 text-gray-500 border border-gray-700">No video</span>;
+  }
+  const where = { strip: 'Clip in the strip', films: 'Short film', none: 'not shown' }[video.placement] ?? 'not shown';
+  const state = { processing: 'processing…', failed: 'failed' }[video.status];
+  const tone = video.status === 'failed'
+    ? 'bg-red-500/10 text-red-400 border-red-500/20'
+    : video.status === 'ready' ? 'bg-sky-500/10 text-sky-400 border-sky-500/20' : 'bg-gray-800 text-gray-300 border-gray-700';
+
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${tone}`}>
+      <FiFilm size={11} aria-hidden="true" />
+      Video{video.duration != null ? ` ${formatDuration(video.duration)}` : ''} · {state ?? where}
+    </span>
+  );
+}
+
+function GroupCard({ group, groups, busy, editing, deleting, onEdit, onSave, onToggle, onDelete, onConfirmDelete, onCancel }) {
   const previews = (group.images || []).slice(0, 4);
   const total = group.images_count ?? 0;
   const published = group.published_images_count ?? total;
 
   return (
-    <li
-      {...dragProps}
-      className={`bg-[#161b22] border rounded-2xl p-4 transition ${isOver ? 'border-[#ff7a00]' : 'border-gray-800'} ${isDragging ? 'opacity-50' : ''}`}
-    >
+    <li className="bg-[#161b22] border border-gray-800 rounded-2xl p-4">
       <div className="flex gap-4">
         <Link to={`/admin/moments/${group.id}`} className="shrink-0 grid grid-cols-2 gap-1 w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[#0d1117] border border-gray-800" aria-label={`Manage photos of ${group.title.ar}`}>
           {previews.length === 0 ? (
@@ -108,21 +124,19 @@ function GroupCard({ group, index, count, groups, busy, editing, deleting, dragP
         </Link>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="font-semibold text-white truncate" dir="rtl">{group.title.ar}</h2>
-              <p className="text-sm text-gray-400 truncate">{group.title.en || <span className="italic text-gray-600">No English title</span>}</p>
-            </div>
-            <span className="hidden sm:flex items-center gap-1 text-gray-500 cursor-grab active:cursor-grabbing" title="Drag to reorder" aria-hidden="true">
-              <FiMove size={16} />
-            </span>
+          <div className="min-w-0">
+            <h2 className="font-semibold text-white truncate" dir="rtl">{group.title.ar}</h2>
+            <p className="text-sm text-gray-400 truncate">{group.title.en || <span className="italic text-gray-600">No English title</span>}</p>
           </div>
           <p className="mt-2 text-xs text-gray-500">
-            {total} photo{total === 1 ? '' : 's'}{published !== total ? ` · ${published} visible` : ''} · strip: {{ image: 'a photo', video: 'its Clip', none: 'nothing' }[group.strip_media] ?? 'a photo'}{group.moment_video?.placement === 'films' ? ' · its video is a Short film' : ''} · key <code className="text-gray-400">{group.key}</code>
+            {total} photo{total === 1 ? '' : 's'}{published !== total ? ` · ${published} visible` : ''} · strip: {{ image: 'a photo', video: 'its Clip', none: 'nothing' }[group.strip_media] ?? 'a photo'} · key <code className="text-gray-400">{group.key}</code>
           </p>
-          {!group.is_published && (
-            <span className="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Hidden from the website</span>
-          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <VideoBadge video={group.moment_video} />
+            {!group.is_published && (
+              <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Hidden from the website</span>
+            )}
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link to={`/admin/moments/${group.id}`} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#ff7a00]/15 text-[#ff7a00] hover:bg-[#ff7a00]/25 transition">Manage photos</Link>
             <button type="button" onClick={onEdit} disabled={busy} title="Edit title" aria-label={`Edit title of ${group.title.ar}`} className={`${iconButton} text-blue-400`}><FiEdit2 size={14} /></button>
@@ -130,10 +144,6 @@ function GroupCard({ group, index, count, groups, busy, editing, deleting, dragP
               {group.is_published ? <FiEye size={14} /> : <FiEyeOff size={14} />}
             </button>
             <button type="button" onClick={onDelete} disabled={busy} title="Delete group" aria-label={`Delete ${group.title.ar}`} className={`${iconButton} text-red-400`}><FiTrash2 size={14} /></button>
-            <span className="ml-auto flex gap-1">
-              <button type="button" onClick={() => onMove(-1)} disabled={index === 0} title="Move up" aria-label={`Move ${group.title.ar} up`} className={`${iconButton} text-gray-300`}><FiArrowUp size={14} /></button>
-              <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} title="Move down" aria-label={`Move ${group.title.ar} down`} className={`${iconButton} text-gray-300`}><FiArrowDown size={14} /></button>
-            </span>
           </div>
         </div>
       </div>
@@ -198,7 +208,7 @@ const stripItemOf = (group, lead) => {
 const byStripOrder = (a, b) => (a.strip_order ?? 0) - (b.strip_order ?? 0) || a.id - b.id;
 
 // معاينة الشريط بعد العنوان بالترتيب الذي يظهر به على الموقع: صورة الافتتاح ثابتة أولاً، وعناصر المجموعات تُرتَّب
-// بالسحب (أو الأسهم) ثم الحفظ. ترتيب الشريط مستقل عن ترتيب المجموعات (الذي يتبعه التكوين أسفل الشريط)
+// بالسحب (أو الأسهم) ثم الحفظ
 function StripPreview({ groups, lead, saving, onSave }) {
   const leadShown = Boolean(lead && lead.is_published && groups.find((g) => g.id === lead.moment_group_id)?.is_published);
   const items = useMemo(
@@ -207,7 +217,7 @@ function StripPreview({ groups, lead, saving, onSave }) {
   );
   const shown = useMemo(() => items.filter(({ item }) => item), [items]);
   const [list, setList] = useState(shown);
-  // يُعاد ضبط الترتيب المعروض فقط حين يتغيّر الشريط نفسه (حفظ، أو تغيير عنصر مجموعة)، لا عند سحب بطاقات المجموعات
+  // يُعاد ضبط الترتيب المعروض فقط حين يتغيّر الشريط نفسه (حفظ، أو تغيير عنصر مجموعة)
   const signature = shown.map(({ group, item }) => `${group.id}:${group.strip_order}:${item.image?.id ?? item.cover}`).join('|');
   const [synced, setSynced] = useState(signature);
   if (synced !== signature) {
@@ -227,7 +237,7 @@ function StripPreview({ groups, lead, saving, onSave }) {
     <section aria-labelledby="strip-preview-title" className="mb-6 bg-[#161b22] border border-gray-800 rounded-2xl p-4">
       <h2 id="strip-preview-title" className="text-sm font-semibold text-white flex items-center gap-2"><FiFilm size={16} aria-hidden="true" />Strip after the title</h2>
       <p className="text-xs text-gray-500 mt-1 mb-3">
-        The opening photo, then one item per group. Drag the items (or use the arrows) to set their order, then save — the group order below is not affected.
+        The opening photo, then one item per group. Drag the items (or use the arrows) to set their order, then save.
         Click an item to open its group and choose its photo, its Clip, or nothing.
       </p>
       <ol className="flex gap-2 overflow-x-auto pb-2" aria-label="Strip order">
@@ -354,30 +364,23 @@ function ShortFilmsPreview({ groups, saving, onSave }) {
   );
 }
 
-// «لحظات حقيقية»: مجموعات الصور (عنوان كل نشاط) بترتيب ظهورها في شريط الأنشطة على الموقع
+// «لحظات حقيقية»: مجموعات الصور (عنوان كل نشاط)؛ ترتيب الشريط والأفلام القصيرة يُضبط في معاينتيهما
 const MomentGroupsAdmin = () => {
   const [groups, setGroups] = useState([]);
   const [lead, setLead] = useState(null);
-  const [savedOrder, setSavedOrder] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState(null);
   const [creating, setCreating] = useState(false);
   const [panel, setPanel] = useState({ id: null, mode: null }); // mode: edit | delete
   const [busyId, setBusyId] = useState(null);
-  const [savingOrder, setSavingOrder] = useState(false);
-
-  const applyGroups = (list) => {
-    setGroups(list);
-    setSavedOrder(list.map((g) => g.id));
-  };
 
   // GET /admin/moment-groups
   const fetchGroups = useCallback(async () => {
     try {
       setLoadError('');
       const response = await axiosClient.get('/admin/moment-groups');
-      applyGroups(response.data.data || []);
+      setGroups(response.data.data || []);
       setLead(response.data.lead || null);
     } catch (error) {
       setLoadError(getApiErrorMessage(error, 'Failed to load the photo groups.'));
@@ -390,10 +393,8 @@ const MomentGroupsAdmin = () => {
     fetchGroups();
   }, [fetchGroups]);
 
-  const order = useMemo(() => groups.map((g) => g.id), [groups]);
-  const orderChanged = !sameOrder(order, savedOrder);
-  const { itemProps, overIndex, dragIndex } = useDragSort(groups, setGroups);
   const totalPhotos = groups.reduce((sum, g) => sum + (g.images_count ?? 0), 0);
+  const withVideo = groups.filter((g) => g.moment_video).length;
 
   const closePanel = () => setPanel({ id: null, mode: null });
 
@@ -404,7 +405,6 @@ const MomentGroupsAdmin = () => {
       const response = await axiosClient.post('/admin/moment-groups', values);
       const created = response.data.data;
       setGroups((prev) => [...prev, created]);
-      setSavedOrder((prev) => [...prev, created.id]);
       setCreating(false);
       setNotice({ type: 'success', text: `Group “${created.title.ar}” created. Open it to add photos.` });
     } catch (error) {
@@ -490,25 +490,6 @@ const MomentGroupsAdmin = () => {
     }
   };
 
-  // POST /admin/moment-groups/reorder
-  const saveOrder = async () => {
-    setSavingOrder(true);
-    try {
-      const response = await axiosClient.post('/admin/moment-groups/reorder', { groups: order });
-      applyGroups(response.data.data || []);
-      setNotice({ type: 'success', text: 'Group order saved.' });
-    } catch (error) {
-      setNotice({ type: 'error', text: getApiErrorMessage(error, 'Failed to save the group order.') });
-    } finally {
-      setSavingOrder(false);
-    }
-  };
-
-  const resetOrder = () => {
-    const byId = new Map(groups.map((g) => [g.id, g]));
-    setGroups(savedOrder.map((id) => byId.get(id)).filter(Boolean));
-  };
-
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-[#0d1117] text-gray-100" dir="ltr">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6 border-b border-gray-800 pb-4">
@@ -540,16 +521,6 @@ const MomentGroupsAdmin = () => {
         </div>
       )}
 
-      {orderChanged && (
-        <div className="sticky top-14 md:top-0 z-10 mb-4 p-3 rounded-xl border border-[#ff7a00]/40 bg-[#1f1a14] flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm text-[#ffb366]">The group order has changed. Save it to update the website.</span>
-          <div className="flex gap-2">
-            <button type="button" onClick={resetOrder} disabled={savingOrder} className={secondaryButton}>Reset</button>
-            <button type="button" onClick={saveOrder} disabled={savingOrder} className={primaryButton}>{savingOrder ? 'Saving...' : 'Save order'}</button>
-          </div>
-        </div>
-      )}
-
       {loading ? (
         <p className="text-center py-12 text-gray-500 text-sm">Loading photo groups...</p>
       ) : loadError ? (
@@ -567,25 +538,16 @@ const MomentGroupsAdmin = () => {
           <LeadPanel lead={lead} groups={groups} busy={busyId === 'lead'} onClear={clearLead} />
           <StripPreview groups={groups} lead={lead} saving={busyId === 'strip'} onSave={saveStripOrder} />
           <ShortFilmsPreview groups={groups} saving={busyId === 'films'} onSave={saveFilmsOrder} />
-          <p className="text-xs text-gray-500 mb-3">{groups.length} group{groups.length === 1 ? '' : 's'} · {totalPhotos} photo{totalPhotos === 1 ? '' : 's'} · drag the cards or use the arrows to reorder.</p>
+          <p className="text-xs text-gray-500 mb-3">{groups.length} group{groups.length === 1 ? '' : 's'} · {totalPhotos} photo{totalPhotos === 1 ? '' : 's'} · {withVideo} with a video.</p>
           <ul className="grid gap-4 lg:grid-cols-2">
-            {groups.map((group, index) => (
+            {groups.map((group) => (
               <GroupCard
                 key={group.id}
                 group={group}
-                index={index}
-                count={groups.length}
                 groups={groups}
                 busy={busyId === group.id}
                 editing={panel.id === group.id && panel.mode === 'edit'}
                 deleting={panel.id === group.id && panel.mode === 'delete'}
-                dragProps={panel.id === group.id ? {} : itemProps(index)}
-                isOver={overIndex === index && dragIndex !== index}
-                isDragging={dragIndex === index}
-                onMove={(step) => {
-                  const target = index + step;
-                  if (target >= 0 && target < groups.length) setGroups(moveItem(groups, index, target));
-                }}
                 onEdit={() => { setPanel({ id: group.id, mode: 'edit' }); setCreating(false); }}
                 onSave={(values) => updateGroup(group, values, 'Group title updated.')}
                 onToggle={() => updateGroup(group, { is_published: !group.is_published }, group.is_published ? 'Group hidden from the website.' : 'Group shown on the website.')}
