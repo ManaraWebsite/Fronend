@@ -38,10 +38,10 @@ test('the four chapters tell the story with the approved texts, and every action
   const { manaraStory } = await import('../src/content/manaraStory.js');
   const ar = manaraStory.AR.chapters;
   assert.deepEqual(ar.map(c => c.title), [
-    'حين تصبح أبسط فرص التعلّم تحديًا',
-    'من واقع مليء بالتحديات، بدأت فكرة منارة',
-    'الطموح وحده لا يكفي',
-    'معًا، نستطيع الوصول إلى فرص أكبر',
+    'بدايةٌ ليست الأسهل',
+    'من هنا بدأت منارة',
+    'ومنارة أيضًا تواجه التحديات',
+    'يمكنك أن تكون جزءًا من الأثر',
   ]);
   for (const lang of ['AR', 'EN']) {
     const chapters = manaraStory[lang].chapters;
@@ -51,17 +51,13 @@ test('the four chapters tell the story with the approved texts, and every action
       for (const beat of c.beats) assert.ok((beat.text && beat.text.length) || beat.visual);
     }
     const actions = chapters[3].beats.flatMap(b => b.actions || []);
-    assert.deepEqual(actions.map(a => a.intent), ['support', 'volunteer', 'partner']);
-    // نهاية الفصل الثالث سؤال انتقالي يمهّد للفصل الرابع
-    assert.equal(chapters[2].beats.at(-1).visual.kind, 'question');
+    assert.deepEqual(actions.map(a => a.intent), ['support', 'volunteer']);
   }
   // النص الكامل لكل فصل موجود (لا اختزال إلى شعارات): نطابق جملة مميزة من كل فقرة
   const all = ar.flatMap(c => c.beats.flatMap(b => [...(b.text || []), b.visual?.text || ''])).map(t => t.split('**').join('')).join(' ');
-  for (const phrase of ['انقطاع الكهرباء، وضعف الإنترنت، ونقص الأجهزة والموارد', 'التخصصات التقنية والهندسية', 'ما يحتاجونه ليس المعرفة وحدها',
-    'مساحة شبابية', 'بالتجربة والممارسة ومواجهة المشكلات الحقيقية', 'والطموح إلى فرصة', 'تتجاوز ما يستطيع الفريق توفيره بمفرده',
-    'التدريب العملي يحتاج إلى أجهزة وأدوات تقنية', 'في ظل الظروف التي يعيشها قطاع غزة', 'خبرات أعضاء الفريق والمتطوعين',
-    'أشخاص ومؤسسات يؤمنون بالفكرة', 'الاستثمار في المعرفة والمهارات', 'فرص تدريب ميداني للطلاب', 'مشاركة أنشطة منارة والتعريف برسالتها',
-    'لا نبحث فقط عمّن يقدم الدعم', 'تحويل الإمكانات المحدودة إلى فرص حقيقية للتعلّم والتطوّر']) {
+  for (const phrase of ['الشغف والرغبة في التعلّم', 'الخطوة الأولى', 'الموهبة موجودة، وما ينقصها أحيانًا هو الفرصة',
+    'المسار الأنسب لهم', 'نحاول أن نحوّل الحيرة إلى خطوة', 'مواردٌ محدودة، ظروفٌ صعبة', 'خطوة بخطوة',
+    'فرقًا حقيقيًا', 'بداية جديدة', 'شارك في فتح المزيد من الفرص.']) {
     assert.ok(all.includes(phrase), phrase);
   }
 });
